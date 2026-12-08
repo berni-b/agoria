@@ -97,6 +97,28 @@ def get_warm_up_problem(study_dir: Path) -> Optional[sqlite3.Row]:
         ).fetchone()
 
 
+def get_open_session(study_dir: Path) -> Optional[sqlite3.Row]:
+    """Return the most recent uncommitted session, or None."""
+    with get_conn(study_dir) as conn:
+        return conn.execute(
+            """
+            SELECT id, notebook_path, date, book_slug, chapter
+            FROM sessions
+            WHERE committed = 0
+            ORDER BY created_at DESC
+            LIMIT 1
+            """
+        ).fetchone()
+
+
+def mark_session_committed(study_dir: Path, session_id: int) -> None:
+    """Set committed = 1 for the given session."""
+    with get_conn(study_dir) as conn:
+        conn.execute(
+            "UPDATE sessions SET committed = 1 WHERE id = ?", (session_id,)
+        )
+
+
 def upsert_book(conn: sqlite3.Connection, slug: str, title: str, author: Optional[str]) -> None:
     """Insert or ignore a book record."""
     conn.execute(

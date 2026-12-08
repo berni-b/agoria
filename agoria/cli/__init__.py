@@ -10,7 +10,15 @@ from rich.table import Table
 import yaml
 
 from agoria.config import get_study_dir
-from agoria.db import create_session, get_conn, get_warm_up_problem, init_db, upsert_book
+from agoria.db import (
+    create_session,
+    get_conn,
+    get_open_session,
+    get_warm_up_problem,
+    init_db,
+    mark_session_committed,
+    upsert_book,
+)
 from agoria.notebook import generate_session_notebook
 
 app = typer.Typer(
@@ -241,9 +249,44 @@ def open(
 def close():
     """Commit the current session notebook to git."""
     study_dir = get_study_dir()
-    console.print("[bold]Closing session[/bold] …")
-    # TODO: find the most recent open session notebook, git commit it
-    console.print("[dim]not yet implemented[/dim]")
+
+    session = get_open_session(study_dir)
+    if not session:
+        console.print("[yellow]No open session to close.[/yellow]")
+        return
+
+    nb_path = Path(session["notebook_path"])
+    if not nb_path.exists():
+        console.print(f"[red]Error:[/red] Notebook not found: {nb_path}")
+        raise typer.Exit(1)
+
+    msg_parts = [f"session: {session['date']}"]
+    if session["book_slug"]:
+        msg_parts.append(session["book_slug"])
+    if session["chapter"]:
+        msg_parts.append(f"ch{session['chapter']}")
+    commit_msg = " ".join(msg_parts)
+
+    result = subprocess.run(
+        ["git", "-C", str(study_dir), "add", str(nb_path)],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        console.print(f"[red]git add failed:[/red] {result.stderr.strip()}")
+        raise typer.Exit(1)
+
+    result = subprocess.run(
+        ["git", "-C", str(study_dir), "commit", "-m", commit_msg],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        console.print(f"[red]git commit failed:[/red] {result.stderr.strip()}")
+        raise typer.Exit(1)
+
+    mark_session_committed(study_dir, session["id"])
+
+    console.print(f"[bold green]Session closed:[/bold green] {commit_msg}")
+    console.print(f"  {nb_path.name}")
 
 
 @app.command()

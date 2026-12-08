@@ -139,7 +139,7 @@ def sample_attempt(study_dir: Path, sample_problem: dict) -> dict:
 
 
 @pytest.fixture
-def sample_session(study_dir: Path) -> dict:
+def sample_session(study_dir: Path, sample_book: dict) -> dict:
     """Insert a session row and create a stub notebook file. Returns the session dict."""
     nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
     # minimal valid notebook JSON
