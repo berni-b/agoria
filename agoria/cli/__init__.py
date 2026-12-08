@@ -161,14 +161,89 @@ def stats(
     console.print("[dim]not yet implemented[/dim]")
 
 
+_TOC_SYSTEM = """\
+You are a precise data-extraction assistant. The user will paste a table of contents
+from a mathematics or logic textbook. Your job is to convert it into a YAML document
+that follows this exact schema:
+
+slug: <lowercase-hyphenated-identifier, e.g. "lang-basic-mathematics">
+title: <full book title>
+author: <author full name>
+chapters:
+  - number: <integer>
+    title: <chapter title>
+    sections:
+      - number: <integer>
+        title: <section title>
+        exercises: <integer or null if unknown>
+
+Rules:
+- Infer the slug from author surname + short title (e.g. "cummings-proofs").
+- Include ALL chapters and sections visible in the TOC.
+- If exercise counts are not listed in the TOC, set exercises to null.
+- Output ONLY the YAML — no explanation, no markdown fences, no extra text.
+"""
+
+
 @app.command("add-book")
 def add_book():
     """Add a new book to the content repo via AI-assisted TOC parsing."""
+    import sys
+    import yaml
+
+    from agoria.ai import call
+    from agoria.config import get_anthropic_key
+
     study_dir = get_study_dir()
-    console.print("[bold]Adding book[/bold] …")
-    console.print("Paste the table of contents below. Press [bold]Ctrl+D[/bold] when done.\n")
-    # TODO: read TOC from stdin, call Claude to parse into book YAML, write to books/
-    console.print("[dim]not yet implemented[/dim]")
+    get_anthropic_key()  # fail fast if key is missing
+
+    console.print("[bold]Adding book[/bold]\n")
+    console.print(
+        "Paste the table of contents, then press [bold]Ctrl+D[/bold] (or Ctrl+Z on Windows).\n"
+    )
+
+    toc = sys.stdin.read().strip()
+    if not toc:
+        console.print("[red]Error:[/red] No input received.")
+        raise typer.Exit(1)
+
+    console.print("\n[dim]Parsing with Claude…[/dim]")
+
+    raw_yaml = call(
+        system=_TOC_SYSTEM,
+        messages=[{"role": "user", "content": toc}],
+    )
+
+    # validate it parses as YAML before writing
+    try:
+        data = yaml.safe_load(raw_yaml)
+    except yaml.YAMLError as e:
+        console.print(f"[red]Error:[/red] Claude returned invalid YAML:\n{e}")
+        raise typer.Exit(1)
+
+    slug = data.get("slug")
+    if not slug:
+        console.print("[red]Error:[/red] Parsed YAML has no 'slug' field.")
+        raise typer.Exit(1)
+
+    # preview
+    title = data.get("title", slug)
+    author = data.get("author", "unknown")
+    n_chapters = len(data.get("chapters", []))
+    console.print(f"\n  [bold]{title}[/bold] — {author}")
+    console.print(f"  {n_chapters} chapter(s) parsed")
+    console.print(f"  slug: [cyan]{slug}[/cyan]\n")
+
+    out_path = study_dir / "books" / f"{slug}.yaml"
+    if out_path.exists():
+        typer.confirm(f"{out_path.name} already exists. Overwrite?", abort=True)
+
+    out_path.write_text(raw_yaml)
+    console.print(f"[green]Saved[/green] books/{slug}.yaml\n")
+    console.print(
+        f"Next: add exercises under [bold]content/{slug}/[/bold] "
+        "or run [bold]study open[/bold] to start."
+    )
 
 
 @app.command()
