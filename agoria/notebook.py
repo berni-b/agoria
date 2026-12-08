@@ -1,0 +1,164 @@
+"""Generate dated Jupyter session notebooks."""
+
+from datetime import date
+from pathlib import Path
+from typing import Optional
+
+import nbformat
+
+
+def _md(source: str) -> nbformat.NotebookNode:
+    return nbformat.v4.new_markdown_cell(source)
+
+
+def _code(source: str) -> nbformat.NotebookNode:
+    return nbformat.v4.new_code_cell(source)
+
+
+def generate_session_notebook(
+    study_dir: Path,
+    *,
+    book_slug: Optional[str] = None,
+    chapter: Optional[int] = None,
+    exercise: Optional[str] = None,
+    problem_text: Optional[str] = None,
+    warm_up_slug: Optional[str] = None,
+    warm_up_text: Optional[str] = None,
+    warm_up_rating: Optional[int] = None,
+) -> Path:
+    """Build a structured session notebook and write it to sessions/.
+
+    Returns the path of the created notebook.
+    """
+    today = date.today().isoformat()
+    parts = [today]
+    if book_slug:
+        parts.append(book_slug)
+    if chapter is not None:
+        parts.append(f"ch{chapter}")
+    filename = "-".join(parts) + ".ipynb"
+    out_path = study_dir / "sessions" / filename
+
+    cells = []
+
+    # ------------------------------------------------------------------ #
+    # Header
+    # ------------------------------------------------------------------ #
+    header_parts = [f"# Agoria — {today}"]
+    if book_slug:
+        header_parts.append(f"**Book:** `{book_slug}`")
+    if chapter is not None:
+        header_parts.append(f"**Chapter:** {chapter}")
+    if exercise:
+        header_parts.append(f"**Exercise:** {exercise}")
+    cells.append(_md("\n\n".join(header_parts)))
+
+    # ------------------------------------------------------------------ #
+    # Setup: load the magic extension
+    # ------------------------------------------------------------------ #
+    cells.append(_code("%load_ext agoria.magics"))
+
+    # ------------------------------------------------------------------ #
+    # Warm-up (optional)
+    # ------------------------------------------------------------------ #
+    if warm_up_slug and warm_up_text:
+        rating_label = f"  *(your previous rating: {warm_up_rating}/5)*" if warm_up_rating else ""
+        cells.append(_md(
+            f"## Warm-up{rating_label}\n\n"
+            f"This problem was flagged for review from a previous session.\n\n"
+            f"**Problem `{warm_up_slug}`**"
+        ))
+        cells.append(_code(
+            f"%%agoria_problem\n"
+            f"{warm_up_text}"
+        ))
+        cells.append(_md("### Attempt\n\n<!-- Your attempt here -->"))
+        cells.append(_code(
+            "%%hint\n"
+            "# Describe where you are stuck — the tutor will give you a nudge."
+        ))
+        cells.append(_code(
+            "%%unlock\n"
+            "# ⚠️  Run only when you have genuinely given up on the warm-up."
+        ))
+        cells.append(_md("---"))
+
+    # ------------------------------------------------------------------ #
+    # Main problem (optional)
+    # ------------------------------------------------------------------ #
+    if problem_text:
+        problem_magic_args = []
+        if book_slug:
+            problem_magic_args.append(f"--book {book_slug}")
+        if chapter is not None:
+            problem_magic_args.append(f"--chapter {chapter}")
+        if exercise:
+            problem_magic_args.append(f"--exercise {exercise}")
+
+        args_str = " ".join(problem_magic_args)
+        cells.append(_md(f"## Problem{' — ' + exercise if exercise else ''}"))
+        cells.append(_code(
+            f"%%agoria_problem {args_str}\n"
+            f"{problem_text}"
+        ))
+    elif not warm_up_slug:
+        # Blank session — just provide the template
+        cells.append(_md(
+            "## Problem\n\n"
+            "Load a problem with `%%agoria_problem`, or paste the problem text below."
+        ))
+        cells.append(_code("%%agoria_problem\n# Paste problem text here"))
+
+    # ------------------------------------------------------------------ #
+    # Attempt scratch space
+    # ------------------------------------------------------------------ #
+    cells.append(_md(
+        "### Attempt\n\n"
+        "<!-- Write your attempt here. LaTeX: inline `$f(x)$`, display `$$...$$` -->"
+    ))
+
+    # ------------------------------------------------------------------ #
+    # Hint cell
+    # ------------------------------------------------------------------ #
+    cells.append(_code(
+        "%%hint\n"
+        "# Describe where you are stuck — the tutor will nudge without solving."
+    ))
+
+    # ------------------------------------------------------------------ #
+    # Unlock cell
+    # ------------------------------------------------------------------ #
+    cells.append(_code(
+        "%%unlock\n"
+        "# ⚠️  Run only when you have genuinely given up.\n"
+        "# Optionally explain what you tried:"
+    ))
+
+    # ------------------------------------------------------------------ #
+    # Reflection
+    # ------------------------------------------------------------------ #
+    cells.append(_md(
+        "### Reflection\n\n"
+        "Rate this problem **(1 = completely lost, 5 = solved cleanly)** "
+        "and note what you learned or where you struggled.\n\n"
+        "| Field | Value |\n"
+        "|---|---|\n"
+        "| Rating | ` ` |\n"
+        "| Notes | ` ` |\n\n"
+        "> Run `study close` in your terminal when you are done to commit this session."
+    ))
+
+    # ------------------------------------------------------------------ #
+    # Write notebook
+    # ------------------------------------------------------------------ #
+    nb = nbformat.v4.new_notebook(cells=cells)
+    nb.metadata["agoria"] = {
+        "book_slug": book_slug,
+        "chapter": chapter,
+        "exercise": exercise,
+        "date": today,
+    }
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    nbformat.write(nb, str(out_path))
+    return out_path

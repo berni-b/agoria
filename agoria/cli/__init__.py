@@ -7,8 +7,11 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+import yaml
+
 from agoria.config import get_study_dir
-from agoria.db import init_db
+from agoria.db import create_session, get_conn, get_warm_up_problem, init_db, upsert_book
+from agoria.notebook import generate_session_notebook
 
 app = typer.Typer(
     name="study",
@@ -120,18 +123,118 @@ def init():
     console.print(f"  study open       # launch a session\n")
 
 
+def _resolve_book_slug(study_dir: Path, query: str) -> Optional[str]:
+    """Find a book slug in books/ whose filename contains query (case-insensitive)."""
+    books_dir = study_dir / "books"
+    if not books_dir.exists():
+        return None
+    for yaml_file in sorted(books_dir.glob("*.yaml")):
+        if query.lower() in yaml_file.stem.lower():
+            return yaml_file.stem
+    return None
+
+
+def _load_problem(study_dir: Path, book_slug: str, chapter: int, exercise: str) -> Optional[str]:
+    """Read problem source text from content/{book_slug}/ch{chapter:02d}/ex{exercise}.md."""
+    path = study_dir / "content" / book_slug / f"ch{chapter:02d}" / f"ex{exercise}.md"
+    if not path.exists():
+        return None
+    raw = path.read_text()
+    # Strip YAML frontmatter if present
+    if raw.startswith("---"):
+        parts = raw.split("---", 2)
+        return parts[2].strip() if len(parts) >= 3 else raw
+    return raw.strip()
+
+
 @app.command()
 def open(
-    book: Optional[str] = typer.Argument(None, help="Book slug, e.g. 'lang'"),
+    book: Optional[str] = typer.Argument(None, help="Book slug or prefix, e.g. 'lang'"),
     chapter: Optional[str] = typer.Argument(None, help="Chapter number, e.g. '3'"),
     exercise: Optional[str] = typer.Argument(None, help="Exercise number, e.g. '5'"),
+    no_warmup: bool = typer.Option(False, "--no-warmup", help="Skip warm-up suggestion"),
+    jupyter: str = typer.Option("jupyter notebook", "--jupyter", envvar="AGORIA_JUPYTER",
+                                help="Jupyter command to use"),
 ):
     """Launch a session notebook, optionally at a specific book/chapter/exercise."""
     study_dir = get_study_dir()
-    target = " → ".join(filter(None, [book, chapter and f"ch{chapter}", exercise and f"ex{exercise}"]))
-    console.print(f"[bold]Opening session[/bold]{': ' + target if target else ''} …")
-    # TODO: surface warm-up problem, generate dated session notebook, launch Jupyter
-    console.print("[dim]not yet implemented[/dim]")
+
+    # --- resolve book slug ---
+    book_slug: Optional[str] = None
+    chapter_int: Optional[int] = None
+
+    if book:
+        book_slug = _resolve_book_slug(study_dir, book)
+        if not book_slug:
+            console.print(f"[red]Error:[/red] No book matching '{book}' found in books/.")
+            raise typer.Exit(1)
+
+    if chapter:
+        try:
+            chapter_int = int(chapter)
+        except ValueError:
+            console.print(f"[red]Error:[/red] Chapter must be an integer, got '{chapter}'.")
+            raise typer.Exit(1)
+
+    # --- load problem text ---
+    problem_text: Optional[str] = None
+    if book_slug and chapter_int is not None and exercise:
+        problem_text = _load_problem(study_dir, book_slug, chapter_int, exercise)
+        if problem_text is None:
+            console.print(
+                f"[yellow]Note:[/yellow] No problem file found at "
+                f"content/{book_slug}/ch{chapter_int:02d}/ex{exercise}.md — "
+                "opening blank session."
+            )
+
+    # --- warm-up ---
+    warm_up = None
+    if not no_warmup:
+        warm_up = get_warm_up_problem(study_dir)
+        if warm_up:
+            console.print(
+                f"\n[yellow]Warm-up suggested:[/yellow] "
+                f"[bold]{warm_up['slug']}[/bold] "
+                f"(previous rating: {warm_up['rating']}/5)\n"
+            )
+            include = typer.confirm("Include warm-up at the top of this session?", default=True)
+            if not include:
+                warm_up = None
+
+    # --- generate notebook ---
+    nb_path = generate_session_notebook(
+        study_dir,
+        book_slug=book_slug,
+        chapter=chapter_int,
+        exercise=exercise,
+        problem_text=problem_text,
+        warm_up_slug=warm_up["slug"] if warm_up else None,
+        warm_up_text=warm_up["source"] if warm_up else None,
+        warm_up_rating=warm_up["rating"] if warm_up else None,
+    )
+
+    # --- record session in DB ---
+    create_session(
+        study_dir,
+        notebook_path=str(nb_path),
+        book_slug=book_slug,
+        chapter=chapter_int,
+    )
+
+    target = " → ".join(filter(None, [
+        book_slug,
+        chapter_int is not None and f"ch{chapter_int}",
+        exercise and f"ex{exercise}",
+    ]))
+    console.print(
+        f"\n[bold green]Session ready[/bold green]"
+        f"{': ' + target if target else ''}\n"
+        f"  {nb_path}\n"
+    )
+
+    # --- launch Jupyter ---
+    jupyter_cmd = jupyter.split() + [str(nb_path)]
+    subprocess.run(jupyter_cmd)
 
 
 @app.command()
@@ -239,7 +342,13 @@ def add_book():
         typer.confirm(f"{out_path.name} already exists. Overwrite?", abort=True)
 
     out_path.write_text(raw_yaml)
-    console.print(f"[green]Saved[/green] books/{slug}.yaml\n")
+    console.print(f"[green]Saved[/green] books/{slug}.yaml")
+
+    # Keep the DB in sync
+    with get_conn(study_dir) as conn:
+        upsert_book(conn, slug, data.get("title", slug), data.get("author"))
+    console.print(f"[green]Registered[/green] in study.db\n")
+
     console.print(
         f"Next: add exercises under [bold]content/{slug}/[/bold] "
         "or run [bold]study open[/bold] to start."

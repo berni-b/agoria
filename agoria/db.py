@@ -1,7 +1,8 @@
 import sqlite3
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
-from typing import Generator
+from typing import Generator, Optional
 
 DB_FILENAME = "study.db"
 
@@ -78,6 +79,64 @@ def init_db(study_dir: Path) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+def get_warm_up_problem(study_dir: Path) -> Optional[sqlite3.Row]:
+    """Return the oldest low-rated problem (rating ≤ 2) for warm-up, or None."""
+    with get_conn(study_dir) as conn:
+        return conn.execute(
+            """
+            SELECT p.slug, p.source, p.book_slug, p.chapter, p.number,
+                   a.rating, a.hints_used
+            FROM attempts a
+            JOIN problems p ON p.slug = a.problem_slug
+            WHERE a.rating IS NOT NULL AND a.rating <= 2
+            ORDER BY a.completed_at ASC
+            LIMIT 1
+            """
+        ).fetchone()
+
+
+def upsert_book(conn: sqlite3.Connection, slug: str, title: str, author: Optional[str]) -> None:
+    """Insert or ignore a book record."""
+    conn.execute(
+        "INSERT OR IGNORE INTO books (slug, title, author) VALUES (?, ?, ?)",
+        (slug, title, author),
+    )
+
+
+def create_session(
+    study_dir: Path,
+    *,
+    notebook_path: str,
+    book_slug: Optional[str] = None,
+    chapter: Optional[int] = None,
+) -> int:
+    """Insert a new session row and return its id.
+
+    If book_slug is provided and not yet in the DB, reads the YAML and upserts it.
+    """
+    with get_conn(study_dir) as conn:
+        if book_slug:
+            existing = conn.execute(
+                "SELECT slug FROM books WHERE slug = ?", (book_slug,)
+            ).fetchone()
+            if not existing:
+                # Read from YAML as fallback
+                yaml_path = study_dir / "books" / f"{book_slug}.yaml"
+                if yaml_path.exists():
+                    import yaml as _yaml
+                    data = _yaml.safe_load(yaml_path.read_text())
+                    upsert_book(conn, book_slug, data.get("title", book_slug), data.get("author"))
+
+        cur = conn.execute(
+            """
+            INSERT INTO sessions (date, book_slug, chapter, notebook_path)
+            VALUES (?, ?, ?, ?)
+            """,
+            (date.today().isoformat(), book_slug, chapter, notebook_path),
+        )
+        return cur.lastrowid
 
 
 @contextmanager
