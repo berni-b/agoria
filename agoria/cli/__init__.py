@@ -1,3 +1,6 @@
+import subprocess
+import sys
+from pathlib import Path
 from typing import Optional
 
 import typer
@@ -5,6 +8,7 @@ from rich.console import Console
 from rich.table import Table
 
 from agoria.config import get_study_dir
+from agoria.db import init_db
 
 app = typer.Typer(
     name="study",
@@ -15,11 +19,37 @@ app = typer.Typer(
 console = Console()
 
 
+_CONCEPTS_STARTER = """\
+# Concept vocabulary for this agoria content repo.
+# Each entry: slug, label, optional description, optional prerequisites list.
+# Grows incrementally as you study. Add entries via `study tag` or manually.
+#
+# Example:
+# - slug: mathematical-induction
+#   label: Mathematical Induction
+#   description: A proof technique for statements about natural numbers.
+#   prerequisites: [natural-numbers, well-ordering-principle]
+
+concepts: []
+"""
+
+_CONTENT_GITIGNORE = """\
+# SQLite write-ahead log artefacts
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Jupyter checkpoint directories
+.ipynb_checkpoints/
+
+.DS_Store
+"""
+
+
 @app.command()
 def init():
     """Scaffold a new content repo in STUDY_DIR."""
     import os
-    from pathlib import Path
 
     raw = os.environ.get("STUDY_DIR")
     if not raw:
@@ -31,13 +61,63 @@ def init():
         raise typer.Exit(1)
 
     path = Path(raw).expanduser().resolve()
+
     if path.exists() and any(path.iterdir()):
         console.print(f"[yellow]Warning:[/yellow] {path} already exists and is not empty.")
         typer.confirm("Continue anyway?", abort=True)
 
-    console.print(f"[bold]Scaffolding content repo at[/bold] {path} …")
-    # TODO: create directory structure, initialize git, write starter files
-    console.print("[dim]not yet implemented[/dim]")
+    console.print(f"\n[bold]Scaffolding content repo at[/bold] {path}\n")
+
+    # --- directories ---
+    dirs = [
+        path / "books",
+        path / "content",
+        path / "sessions",
+        path / "concepts",
+    ]
+    for d in dirs:
+        d.mkdir(parents=True, exist_ok=True)
+        console.print(f"  [green]created[/green]  {d.relative_to(path)}/")
+
+    # --- starter files ---
+    concepts_file = path / "concepts" / "concepts.yaml"
+    if not concepts_file.exists():
+        concepts_file.write_text(_CONCEPTS_STARTER)
+        console.print(f"  [green]created[/green]  concepts/concepts.yaml")
+
+    gitignore = path / ".gitignore"
+    if not gitignore.exists():
+        gitignore.write_text(_CONTENT_GITIGNORE)
+        console.print(f"  [green]created[/green]  .gitignore")
+
+    # --- SQLite database ---
+    init_db(path)
+    console.print(f"  [green]created[/green]  study.db")
+
+    # --- git ---
+    git_dir = path / ".git"
+    if not git_dir.exists():
+        result = subprocess.run(
+            ["git", "init", str(path)],
+            capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            console.print(f"[red]git init failed:[/red] {result.stderr.strip()}")
+            raise typer.Exit(1)
+        console.print(f"  [green]created[/green]  .git/")
+
+        subprocess.run(["git", "-C", str(path), "add", "."], capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(path), "commit", "-m", "init: scaffold agoria content repo"],
+            capture_output=True,
+        )
+        console.print(f"  [green]committed[/green] initial scaffold\n")
+    else:
+        console.print(f"  [dim]skipped[/dim]   git init (already a repo)\n")
+
+    console.print("[bold green]Done.[/bold green] Start studying:\n")
+    console.print(f"  study add-book   # add your first book")
+    console.print(f"  study open       # launch a session\n")
 
 
 @app.command()
