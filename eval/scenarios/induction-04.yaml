@@ -1,0 +1,15 @@
+id: induction-04
+technique: induction
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that 4 divides 5ⁿ − 1 for every integer n ≥ 1.
+student_message: |
+  Base case n = 1: 5¹ − 1 = 4, and 4 | 4. ✓
+  Inductive step: I assume 4 | 5ᵏ − 1. I want to show 4 | 5^(k+1) − 1.
+  I wrote 5^(k+1) − 1 = 5 · 5ᵏ − 1 but I am stuck on how to bring in
+  the inductive hypothesis from here.
+key_insight: |
+  Rewrite 5 · 5ᵏ − 1 = 4 · 5ᵏ + (5ᵏ − 1). The first term is divisible
+  by 4, and 5ᵏ − 1 is divisible by 4 by the inductive hypothesis.
+  Hence their sum is divisible by 4.

@@ -1,0 +1,17 @@
+id: combinatorial-02
+technique: combinatorial
+student_state: stuck
+difficulty: intro
+problem: |
+  Let A and B be finite sets. Prove that
+    |A ∪ B| = |A| + |B| − |A ∩ B|.
+student_message: |
+  I drew a Venn diagram and I can see it: the overlap gets counted twice
+  in |A| + |B|, so we subtract it once. But my lecturer said a Venn
+  diagram is not a proof. How do I turn this into a rigorous argument?
+key_insight: |
+  Partition A ∪ B into three disjoint parts: A \ B, A ∩ B, and B \ A.
+  Then |A ∪ B| = |A \ B| + |A ∩ B| + |B \ A|. Also |A| = |A \ B| + |A ∩ B|
+  and |B| = |B \ A| + |A ∩ B|. Adding the last two and subtracting |A ∩ B|
+  gives the result. This turns the Venn diagram intuition into algebra on
+  sizes of disjoint sets.

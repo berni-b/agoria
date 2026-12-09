@@ -36,6 +36,10 @@ htmlcov/
 .ipynb_checkpoints/
 *.ipynb
 
+# Eval results (timestamped JSON + PNG outputs)
+eval/results/*.json
+eval/results/*.png
+
 # macOS
 .DS_Store
 

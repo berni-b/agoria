@@ -1,0 +1,16 @@
+id: induction-01
+technique: induction
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that for all integers n ≥ 1,
+    1 + 2 + 3 + ⋯ + n = n(n+1)/2.
+student_message: |
+  I verified the base case: when n = 1, both sides equal 1. ✓
+  For the inductive step I am confused about what exactly I am allowed
+  to assume. Do I assume the formula holds for all k at once, or just
+  for one particular k?
+key_insight: |
+  You assume P(k) for a single arbitrary k ≥ 1: 1 + 2 + ⋯ + k = k(k+1)/2.
+  To prove P(k+1), write the left side as (1 + ⋯ + k) + (k+1), apply
+  the inductive hypothesis, and simplify: k(k+1)/2 + (k+1) = (k+1)(k+2)/2.

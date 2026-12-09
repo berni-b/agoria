@@ -1,0 +1,17 @@
+id: contrapositive-01
+technique: contrapositive
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that for any integer n, if n² is odd then n is odd.
+student_message: |
+  I am trying a direct proof. I wrote n² = 2k + 1 for some integer k.
+  Then I want to show n is odd, but I can not seem to extract n from n²
+  without taking a square root, and I do not know how to handle that
+  for integers. Am I missing something, or is this the wrong approach?
+key_insight: |
+  The direct route is hard because extracting n from n² requires divisibility
+  arguments that are themselves non-trivial. The contrapositive is cleaner:
+  assume n is even, so n = 2m; then n² = 4m² = 2(2m²), which is even.
+  This proves "n even → n² even", which is logically equivalent to the
+  original "n² odd → n odd".

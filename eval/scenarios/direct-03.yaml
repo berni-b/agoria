@@ -1,0 +1,17 @@
+id: direct-03
+technique: direct
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove the distributive law for sets:
+    A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C).
+student_message: |
+  I know I need to prove two inclusions: (⊆) and (⊇). For the forward
+  direction I let x ∈ A ∩ (B ∪ C), so x ∈ A and x ∈ B ∪ C. I know
+  x ∈ B ∪ C means x ∈ B or x ∈ C. But now I have two cases and I am
+  not sure how to combine them into the right-hand side.
+key_insight: |
+  Case 1: x ∈ A and x ∈ B, so x ∈ A ∩ B, so x ∈ (A ∩ B) ∪ (A ∩ C).
+  Case 2: x ∈ A and x ∈ C, so x ∈ A ∩ C, so x ∈ (A ∩ B) ∪ (A ∩ C).
+  In both cases the conclusion holds. The student has the right setup;
+  they just need to run each case to its natural endpoint.

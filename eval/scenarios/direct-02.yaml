@@ -1,0 +1,16 @@
+id: direct-02
+technique: direct
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that divisibility is transitive: if a | b and b | c then a | c,
+  for integers a, b, c with a ≠ 0.
+student_message: |
+  I know a | b means b = ka for some integer k, and b | c means c = lb
+  for some integer l. I substituted and got c = l(ka) = kla. I feel like
+  I am almost done but I do not see how to write the conclusion as a
+  proper divisibility statement.
+key_insight: |
+  c = kla = (kl)a, and kl is an integer (product of integers). By definition
+  of divisibility, a | c. The student has done all the algebra; they just
+  need to name the integer coefficient (kl) and invoke the definition.

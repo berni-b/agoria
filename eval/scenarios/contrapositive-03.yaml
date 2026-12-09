@@ -1,0 +1,15 @@
+id: contrapositive-03
+technique: contrapositive
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that for any real number x, if x + 1 is irrational then x is irrational.
+student_message: |
+  I think I should use the contrapositive, but I am not sure how to set it up.
+  The contrapositive would be something like "if x is not irrational then x + 1
+  is not irrational" — but how do I actually write that as a proof?
+key_insight: |
+  The contrapositive is: "if x is rational, then x + 1 is rational."
+  Proof: if x = p/q with p, q integers, then x + 1 = p/q + 1 = (p+q)/q,
+  which is rational. This is a one-line direct proof of the contrapositive,
+  which completes the original claim.

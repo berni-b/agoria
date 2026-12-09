@@ -1,0 +1,17 @@
+id: direct-04
+technique: direct
+student_state: wrong_direction
+difficulty: intro
+problem: |
+  Prove that the product of any two rational numbers is rational.
+student_message: |
+  I am thinking about this in terms of decimals. Rational numbers are
+  ones with terminating or repeating decimals, and I think multiplying
+  two such decimals gives another terminating or repeating decimal.
+  Is that argument rigorous enough, or do I need to do something else?
+key_insight: |
+  The decimal characterisation is true but hard to prove rigorously;
+  it is not the right tool here. The clean proof uses the definition:
+  if a = p/q and b = r/s with integers p, q, r, s (q, s ≠ 0), then
+  a·b = (pr)/(qs), which is a ratio of integers with nonzero denominator,
+  hence rational.

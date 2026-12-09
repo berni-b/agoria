@@ -1,0 +1,17 @@
+id: contrapositive-02
+technique: contrapositive
+student_state: wrong_direction
+difficulty: intro
+problem: |
+  Prove that for integers a and b, if a·b is odd then both a and b are odd.
+student_message: |
+  I want to try all cases: a even and b even, a even and b odd, a odd and
+  b even, a odd and b odd. I checked: only the last case gives an odd product.
+  But my proof is very long — four cases just to prove one direction. Is
+  there a shorter way, or is this how it has to be done?
+key_insight: |
+  Cases work but are inefficient. The slick approach is contrapositive:
+  "not (both a and b odd)" means "a is even or b is even". If a = 2m then
+  a·b = 2(mb), which is even. If b = 2m then a·b = 2(am), which is even.
+  Either way a·b is even, proving the contrapositive in two short sub-cases
+  instead of four.

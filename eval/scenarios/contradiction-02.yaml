@@ -1,0 +1,17 @@
+id: contradiction-02
+technique: contradiction
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that there are infinitely many prime numbers.
+student_message: |
+  I assume for contradiction there are finitely many primes p₁, p₂, …, pₖ.
+  I formed N = p₁ · p₂ · ⋯ · pₖ + 1. I know N is bigger than all the pᵢ,
+  so N itself is not in the list. But I am not sure exactly where the
+  contradiction comes from — is the problem that N must be prime?
+key_insight: |
+  N need not be prime itself; the contradiction comes from divisibility.
+  Every integer > 1 has at least one prime factor. If N's prime factor is
+  some pᵢ, then pᵢ divides both N and p₁⋯pₖ, so pᵢ divides their
+  difference, which is 1 — impossible. So no pᵢ divides N, contradicting
+  our assumption that p₁, …, pₖ is the complete list of primes.

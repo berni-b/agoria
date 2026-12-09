@@ -1,0 +1,15 @@
+id: induction-02
+technique: induction
+student_state: wrong_direction
+difficulty: intro
+problem: |
+  Prove that 3 divides n³ − n for every integer n ≥ 0.
+student_message: |
+  I checked n = 0, 1, 2, 3, 4, 5 and it works every time. I think
+  that's enough to conclude it holds for all n, since the pattern is
+  clear. Can I write "by inspection, the result holds for all n ≥ 0"?
+key_insight: |
+  Checking finitely many cases does not prove the statement for all n.
+  Induction: base case n = 0 gives 0 − 0 = 0, divisible by 3. Inductive
+  step: assume 3 | k³ − k; expand (k+1)³ − (k+1) = (k³ − k) + 3k² + 3k.
+  Both summands are divisible by 3, so the whole expression is too.

@@ -1,0 +1,15 @@
+id: induction-03
+technique: induction
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that 2ⁿ > n² for all integers n ≥ 5.
+student_message: |
+  I checked the base case n = 5: 32 > 25. ✓
+  In the inductive step I assume 2ᵏ > k² and try to show 2^(k+1) > (k+1)².
+  I can write 2^(k+1) = 2 · 2ᵏ > 2k². But then I need 2k² ≥ (k+1)²,
+  and I cannot see how to prove that side-inequality.
+key_insight: |
+  For k ≥ 5, show 2k² ≥ (k+1)² = k² + 2k + 1, i.e. k² − 2k − 1 ≥ 0.
+  This factors (or is verified) for k ≥ 3. So for k ≥ 5:
+  2^(k+1) = 2 · 2ᵏ > 2k² ≥ k² + 2k + 1 = (k+1)².

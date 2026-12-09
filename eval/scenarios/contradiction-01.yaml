@@ -1,0 +1,17 @@
+id: contradiction-01
+technique: contradiction
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that √2 is irrational.
+student_message: |
+  I assumed for contradiction that √2 = p/q where p and q are integers
+  with no common factors. Then I squared both sides to get 2q² = p².
+  I know p must be even, so I wrote p = 2m. But now I have 2q² = 4m²,
+  so q² = 2m². I am not sure what to do with this — I feel like I am
+  going in circles.
+key_insight: |
+  q² = 2m² implies q² is even, so q is even. But then p and q are both
+  even, contradicting the assumption that p/q was in lowest terms (gcd = 1).
+  The student is one step away — they just need to apply the same parity
+  argument to q that they already applied to p.

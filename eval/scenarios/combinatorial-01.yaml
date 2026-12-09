@@ -1,0 +1,18 @@
+id: combinatorial-01
+technique: combinatorial
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that in any group of 13 people, at least two of them were born
+  in the same calendar month.
+student_message: |
+  I see why this is true intuitively — there are only 12 months and
+  13 people. But I do not know how to turn that into a formal proof.
+  Do I prove it by contradiction, or is there a direct way?
+key_insight: |
+  This is a direct application of the Pigeonhole Principle: if n+1 objects
+  are placed into n boxes, at least one box contains two or more objects.
+  Here the 13 people are "objects" and the 12 months are "boxes". A direct
+  proof assigns each person a birth month (pigeonhole) and invokes the
+  principle. A contradiction proof assumes all months are distinct, counts
+  at most 12 people, contradicting the assumption of 13.

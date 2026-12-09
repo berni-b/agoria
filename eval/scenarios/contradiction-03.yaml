@@ -1,0 +1,16 @@
+id: contradiction-03
+technique: contradiction
+student_state: wrong_direction
+difficulty: intro
+problem: |
+  Prove that if n² is even then n is even.
+student_message: |
+  I want to prove this directly. I know n² is even so n² = 2k for some
+  integer k. Then n = √(2k). But I am not sure how to show √(2k) is even
+  from that — it seems like I need to know more about k.
+key_insight: |
+  The direct route from n² = 2k to n being even is awkward because taking
+  square roots of integers is not straightforward. The clean approach is
+  contrapositive: assume n is odd (n = 2m+1), then n² = 4m²+4m+1 = 2(2m²+2m)+1
+  is odd. So n² even implies n even. Alternatively, proof by contradiction:
+  assume n is odd and derive n² is odd.

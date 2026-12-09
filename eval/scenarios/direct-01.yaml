@@ -1,0 +1,15 @@
+id: direct-01
+technique: direct
+student_state: stuck
+difficulty: intro
+problem: |
+  Prove that the sum of any two even integers is even.
+student_message: |
+  I wrote: let a and b be even integers, so a = 2m and b = 2n for some
+  integers m and n. Then a + b = 2m + 2n. I am stuck here — I know the
+  answer should be even but I do not see the last algebraic step to
+  finish the proof.
+key_insight: |
+  Factor out the 2: 2m + 2n = 2(m + n). Since m + n is an integer,
+  a + b = 2(m + n) is even by definition. The student is one factoring
+  step away from the conclusion.
