@@ -189,6 +189,8 @@ Options:
 
 Run on 2026-12-09 — 17 scenarios, zero parse errors.
 
+![Eval report: hint quality and leakage rate by technique](docs/eval-report.png)
+
 | Technique | N | SysQ | BaseQ | ΔQ | SysLeak | BaseLeak |
 |---|---|---|---|---|---|---|
 | combinatorial | 3 | 4.7 | 4.0 | +0.7 | 0% | 100% |
