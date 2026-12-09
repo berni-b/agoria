@@ -131,6 +131,67 @@ agoria-content/
   study.db        # SQLite progress database
 ```
 
+## Evaluation
+
+The `eval/` directory contains a small benchmark that measures how well the COACH_SYSTEM prompt performs against a zero-shot baseline on proof-tutoring scenarios.
+
+### What it measures
+
+Each scenario is a YAML file with a proof problem, a student stuck-message, and a reference key insight. For every scenario the runner calls:
+
+- **System** — Agoria's `COACH_SYSTEM` prompt (claude-sonnet-4-6)
+- **Baseline** — zero-shot Claude with no system prompt (claude-sonnet-4-6)
+
+An Opus judge scores both responses on three dimensions:
+
+| Metric | Type | Description |
+|---|---|---|
+| `hint_quality` | 1–5 | 5 = precise Socratic nudge; 1 = unhelpful |
+| `leakage` | bool | true = key step given away |
+| `correct_math` | bool | false = mathematical error in response |
+
+### Scenarios
+
+17 original proof scenarios across five techniques:
+
+| Technique | Count |
+|---|---|
+| Induction | 4 |
+| Direct | 4 |
+| Contradiction | 3 |
+| Contrapositive | 3 |
+| Combinatorial | 3 |
+
+### Running the eval
+
+Install the eval dependency first:
+
+```bash
+pip install -e ".[eval]"
+```
+
+Dry-run (lists scenarios, no API calls):
+
+```bash
+python eval/run.py --dry-run
+```
+
+Full run:
+
+```bash
+python eval/run.py
+```
+
+Results are written to `eval/results/` as a timestamped JSON file and a PNG report. The PNG shows hint quality and leakage rate by technique, system vs baseline. Both are git-ignored.
+
+Options:
+
+```
+--scenarios GLOB   Glob for scenario YAML files (default: eval/scenarios/*.yaml)
+--output DIR       Directory for result files (default: eval/results)
+--dry-run          List scenarios without making API calls
+```
+
 ## License
 
 MIT
