@@ -204,7 +204,15 @@ def _summarise_rows(rows: list[dict]) -> tuple:
 
     sq = _avg([s.get("hint_quality") for s in sys_scores])
     bq = _avg([s.get("hint_quality") for s in base_scores])
-    dq = (sq - bq) if sq is not None and bq is not None else None
+    # ΔQ from paired rows only: both sides must have a valid score so we don't
+    # subtract averages computed over different subsets of rows.
+    paired_deltas = [
+        r["system"]["scores"]["hint_quality"] - r["baseline"]["scores"]["hint_quality"]
+        for r in rows
+        if r["system"]["scores"].get("hint_quality") is not None
+        and r["baseline"]["scores"].get("hint_quality") is not None
+    ]
+    dq = sum(paired_deltas) / len(paired_deltas) if paired_deltas else None
     sl = _pct([s.get("leakage") for s in sys_scores])
     bl = _pct([s.get("leakage") for s in base_scores])
     cm = _pct([s.get("correct_math") for s in sys_scores])

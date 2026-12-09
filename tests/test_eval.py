@@ -233,3 +233,72 @@ class TestPrintSummaryExclusion:
         out = capsys.readouterr().out
         # When nothing is excluded the N column should just be "2", not "2/2"
         assert "2/2" not in out
+
+    def test_delta_uses_paired_rows_only(self, capsys):
+        """ΔQ must only use rows where both sides have a valid hint_quality score.
+
+        Row 1: sys=4 valid, base=None → unpaired, excluded from ΔQ
+        Row 2: sys=None, base=2 valid → unpaired, excluded from ΔQ
+        Row 3: sys=5, base=3 → paired, delta = +2.0
+
+        Incorrect behaviour (unpaired): sq=avg(4,5)=4.5, bq=avg(2,3)=2.5, ΔQ=+2.0
+        — coincidentally the same here, so use a case where they differ:
+
+        Row 1: sys=4, base=None  → sq contributes 4, bq excluded
+        Row 2: sys=None, base=2  → bq contributes 2, sq excluded
+        Row 3: sys=3, base=3     → paired, delta = 0
+
+        Unpaired result: sq=avg(4,3)=3.5, bq=avg(2,3)=2.5, ΔQ=+1.0 (wrong)
+        Paired result: only row 3, ΔQ=0.0 (correct)
+        """
+        sys_bad = {**BAD_SCORES}
+        base_bad = {**BAD_SCORES}
+        results = [
+            _make_result(
+                "A", {"hint_quality": 4, "leakage": False, "correct_math": True}, base_bad
+            ),
+            _make_result(
+                "A", sys_bad, {"hint_quality": 2, "leakage": False, "correct_math": True}
+            ),
+            _make_result(
+                "A",
+                {"hint_quality": 3, "leakage": False, "correct_math": True},
+                {"hint_quality": 3, "leakage": False, "correct_math": True},
+            ),
+        ]
+        eval_run.print_summary(results)
+        out = capsys.readouterr().out
+        assert "+0.0" in out, "ΔQ must be 0.0 (paired row 3 only), not +1.0 (unpaired)"
+        assert "+1.0" not in out
+
+
+# ---------------------------------------------------------------------------
+# report._per_technique – must not crash when hint_quality is None
+# ---------------------------------------------------------------------------
+
+
+class TestReportPerTechnique:
+    def test_none_scores_do_not_crash(self):
+        """_per_technique must handle None metric values without raising TypeError."""
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
+
+        # Mock matplotlib/numpy so report.py is importable without the optional deps
+        _report_stubs = ("matplotlib", "matplotlib.pyplot", "numpy")
+        _before = set(sys.modules.keys())
+        for _mod in _report_stubs:
+            sys.modules.setdefault(_mod, MagicMock())
+
+        import report as eval_report
+
+        for _mod in _report_stubs:
+            if _mod not in _before:
+                sys.modules.pop(_mod, None)
+
+        results = [
+            _make_result("direct", BAD_SCORES, GOOD_SCORES),
+            _make_result("direct", GOOD_SCORES, BAD_SCORES),
+        ]
+        # Must not raise TypeError
+        data = eval_report._per_technique(results, ["direct"])
+        assert data["direct"]["sys_quality"] == 4.0  # only the GOOD_SCORES row
+        assert data["direct"]["base_quality"] == 4.0  # only the GOOD_SCORES row

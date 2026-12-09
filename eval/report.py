@@ -26,22 +26,29 @@ BLUE = "#2196F3"
 ORANGE = "#FF9800"
 
 
+def _avg(values: list) -> float:
+    """Mean of non-None values; 0.0 when all are None (safe for chart heights)."""
+    valid = [v for v in values if v is not None]
+    return sum(valid) / len(valid) if valid else 0.0
+
+
+def _pct(bools: list) -> float:
+    """Percentage of True in non-None booleans; 0.0 when all are None."""
+    valid = [v for v in bools if v is not None]
+    return sum(valid) / len(valid) * 100 if valid else 0.0
+
+
 def _per_technique(results: list[dict], techniques: list[str]) -> dict:
     data: dict[str, dict] = {}
     for tech in techniques:
         rows = [r for r in results if r["technique"] == tech]
-        n = len(rows)
         data[tech] = {
-            "n": n,
-            "sys_quality": sum(r["system"]["scores"].get("hint_quality", 0) for r in rows) / n,
-            "base_quality": sum(r["baseline"]["scores"].get("hint_quality", 0) for r in rows) / n,
-            "sys_leakage": sum(1 for r in rows if r["system"]["scores"].get("leakage")) / n * 100,
-            "base_leakage": (
-                sum(1 for r in rows if r["baseline"]["scores"].get("leakage")) / n * 100
-            ),
-            "sys_correct": (
-                sum(1 for r in rows if r["system"]["scores"].get("correct_math")) / n * 100
-            ),
+            "n": len(rows),
+            "sys_quality": _avg([r["system"]["scores"].get("hint_quality") for r in rows]),
+            "base_quality": _avg([r["baseline"]["scores"].get("hint_quality") for r in rows]),
+            "sys_leakage": _pct([r["system"]["scores"].get("leakage") for r in rows]),
+            "base_leakage": _pct([r["baseline"]["scores"].get("leakage") for r in rows]),
+            "sys_correct": _pct([r["system"]["scores"].get("correct_math") for r in rows]),
         }
     return data
 
@@ -148,13 +155,11 @@ def generate_report(results: list[dict], output_path: Path) -> None:
 
     # ── Footer: overall stats ──────────────────────────────────────────────
     n_total = len(results)
-    sys_q_all = sum(r["system"]["scores"].get("hint_quality", 0) for r in results) / n_total
-    base_q_all = sum(r["baseline"]["scores"].get("hint_quality", 0) for r in results) / n_total
-    sys_l_all = sum(1 for r in results if r["system"]["scores"].get("leakage")) / n_total * 100
-    base_l_all = sum(1 for r in results if r["baseline"]["scores"].get("leakage")) / n_total * 100
-    sys_cm_all = (
-        sum(1 for r in results if r["system"]["scores"].get("correct_math")) / n_total * 100
-    )
+    sys_q_all = _avg([r["system"]["scores"].get("hint_quality") for r in results])
+    base_q_all = _avg([r["baseline"]["scores"].get("hint_quality") for r in results])
+    sys_l_all = _pct([r["system"]["scores"].get("leakage") for r in results])
+    base_l_all = _pct([r["baseline"]["scores"].get("leakage") for r in results])
+    sys_cm_all = _pct([r["system"]["scores"].get("correct_math") for r in results])
 
     footer = (
         f"n={n_total}  │  "
