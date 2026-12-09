@@ -12,13 +12,17 @@ Scores both with an Opus judge on three metrics:
 
 Usage:
     python eval/run.py [--scenarios GLOB] [--output DIR] [--dry-run]
+    python eval/run.py --publish --issue N   # post results to GitHub issue N
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -184,6 +188,90 @@ def print_summary(results: list[dict]) -> None:
     )
 
 
+def _get_repo_slug() -> str:
+    result = subprocess.run(
+        ["git", "remote", "get-url", "origin"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    url = result.stdout.strip()
+    path = url.split(":", 1)[1] if url.startswith("git@") else url.split("github.com/", 1)[1]
+    return path.removesuffix(".git")
+
+
+def format_comment(results: list[dict], ts: str, png_path: Path | None) -> str:
+    techniques = sorted({r["technique"] for r in results})
+    n_total = len(results)
+
+    sq_all = sum(r["system"]["scores"].get("hint_quality", 0) for r in results) / n_total
+    bq_all = sum(r["baseline"]["scores"].get("hint_quality", 0) for r in results) / n_total
+    sl_all = sum(1 for r in results if r["system"]["scores"].get("leakage")) / n_total * 100
+    bl_all = sum(1 for r in results if r["baseline"]["scores"].get("leakage")) / n_total * 100
+    cm_all = sum(1 for r in results if r["system"]["scores"].get("correct_math")) / n_total * 100
+
+    lines = [
+        f"## Eval run — {ts}",
+        "",
+        f"**n={n_total}** &nbsp;·&nbsp; "
+        f"Quality **{sq_all:.1f}** vs {bq_all:.1f} ({sq_all - bq_all:+.1f}) &nbsp;·&nbsp; "
+        f"Leakage **{sl_all:.0f}%** vs {bl_all:.0f}% &nbsp;·&nbsp; "
+        f"Math correct **{cm_all:.0f}%**",
+        "",
+        "| Technique | N | Sys Q | Base Q | ΔQ | Sys Leak | Base Leak | Math OK |",
+        "|---|--:|--:|--:|--:|--:|--:|--:|",
+    ]
+
+    for tech in techniques:
+        rows = [r for r in results if r["technique"] == tech]
+        n = len(rows)
+        sq = sum(r["system"]["scores"].get("hint_quality", 0) for r in rows) / n
+        bq = sum(r["baseline"]["scores"].get("hint_quality", 0) for r in rows) / n
+        sl = sum(1 for r in rows if r["system"]["scores"].get("leakage")) / n * 100
+        bl = sum(1 for r in rows if r["baseline"]["scores"].get("leakage")) / n * 100
+        cm = sum(1 for r in rows if r["system"]["scores"].get("correct_math")) / n * 100
+        lines.append(
+            f"| {tech} | {n} | {sq:.1f} | {bq:.1f} | {sq - bq:+.1f} |"
+            f" {sl:.0f}% | {bl:.0f}% | {cm:.0f}% |"
+        )
+
+    if png_path:
+        lines += ["", f"_PNG report saved to `{png_path}`_"]
+
+    return "\n".join(lines)
+
+
+def publish_to_github(results: list[dict], issue: int, ts: str, png_path: Path | None) -> None:
+    import os
+
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        print("Error: GITHUB_TOKEN environment variable not set.", file=sys.stderr)
+        sys.exit(1)
+
+    repo = _get_repo_slug()
+    body = format_comment(results, ts, png_path)
+    url = f"https://api.github.com/repos/{repo}/issues/{issue}/comments"
+    payload = json.dumps({"body": body}).encode()
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req) as resp:
+            data = json.loads(resp.read())
+        print(f"Published → {data['html_url']}")
+    except urllib.error.HTTPError as e:
+        print(f"GitHub API error {e.code}: {e.read().decode()}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Agoria eval runner")
     parser.add_argument(
@@ -201,7 +289,21 @@ def main() -> None:
         action="store_true",
         help="List scenarios without making API calls",
     )
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Post results as a comment on a GitHub issue (requires --issue and GITHUB_TOKEN)",
+    )
+    parser.add_argument(
+        "--issue",
+        type=int,
+        metavar="N",
+        help="GitHub issue number to comment on (required with --publish)",
+    )
     args = parser.parse_args()
+
+    if args.publish and not args.issue:
+        parser.error("--publish requires --issue N")
 
     scenarios = load_scenarios(args.scenarios)
     n = len(scenarios)
@@ -250,6 +352,7 @@ def main() -> None:
     print_summary(results)
     print(f"\nResults → {json_path}")
 
+    png_path: Path | None = None
     try:
         import numpy as np  # noqa: F401 — checked here so the error is clean
         import matplotlib  # noqa: F401
@@ -268,6 +371,9 @@ def main() -> None:
         print(f"Report  → {png_path}")
     except ImportError:
         print("(matplotlib not installed — skipping PNG report; pip install agoria[eval])")
+
+    if args.publish:
+        publish_to_github(results, args.issue, ts, png_path)
 
 
 if __name__ == "__main__":
