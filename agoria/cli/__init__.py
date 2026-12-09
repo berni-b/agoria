@@ -518,13 +518,37 @@ def review(
 @app.command()
 def tag(
     problem: str = typer.Argument(..., help="Problem identifier, e.g. 'lang/ch3/ex5'"),
-    concept: str = typer.Argument(..., help="Concept slug, e.g. 'induction'"),
+    concept: str = typer.Argument(..., help="Concept slug, e.g. 'mathematical-induction'"),
 ):
     """Manually attach a concept tag to a problem."""
     study_dir = get_study_dir()
-    console.print(f"Tagging [bold]{problem}[/bold] → [cyan]{concept}[/cyan] …")
-    # TODO: validate problem exists, upsert into concept_tags table
-    console.print("[dim]not yet implemented[/dim]")
+
+    with get_conn(study_dir) as conn:
+        exists = conn.execute(
+            "SELECT slug FROM problems WHERE slug = ?", (problem,)
+        ).fetchone()
+        if not exists:
+            console.print(
+                f"[red]Error:[/red] Problem [bold]{problem}[/bold] not found in DB.\n"
+                "Open a session that includes this problem first so it gets registered."
+            )
+            raise typer.Exit(1)
+
+        # Upsert concept vocab entry (auto-label from slug)
+        label = concept.replace("-", " ").title()
+        conn.execute(
+            "INSERT OR IGNORE INTO concept_vocab (slug, label) VALUES (?, ?)",
+            (concept, label),
+        )
+
+        # Upsert the tag (manual source)
+        conn.execute(
+            "INSERT OR IGNORE INTO concept_tags (problem_slug, concept_slug, source)"
+            " VALUES (?, ?, 'manual')",
+            (problem, concept),
+        )
+
+    console.print(f"Tagged [bold]{problem}[/bold] → [cyan]{concept}[/cyan]")
 
 
 @app.command()
