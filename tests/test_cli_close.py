@@ -127,6 +127,35 @@ class TestStudyCloseRecordsAttempts:
         result = invoke(["close"])
         assert "1 attempt" in result.output
 
+    def test_close_records_hints_used(self, invoke, study_dir, sample_book):
+        nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
+        hint_cell = nbformat.v4.new_code_cell("%%hint\nsome question")
+        hint_cell.execution_count = 1
+        reflection = (
+            "### Reflection\n\n| Field | Value |\n|---|---|\n| Rating | `4` |\n| Notes | ` ` |"
+        )
+        nb = nbformat.v4.new_notebook(cells=[hint_cell, nbformat.v4.new_markdown_cell(reflection)])
+        nb.metadata["agoria"] = {
+            "book_slug": "test-book",
+            "chapter": 1,
+            "exercise": "1",
+            "date": "2026-12-08",
+        }
+        nbformat.write(nb, str(nb_path))
+        with get_conn(study_dir) as conn:
+            conn.execute(
+                "INSERT INTO sessions (date, book_slug, chapter, notebook_path, committed)"
+                " VALUES (?, ?, ?, ?, ?)",
+                ("2026-12-08", "test-book", 1, str(nb_path), 0),
+            )
+        invoke(["close"])
+        with get_conn(study_dir) as conn:
+            row = conn.execute(
+                "SELECT hints_used FROM attempts WHERE problem_slug = ?",
+                ("test-book/ch1/ex1",),
+            ).fetchone()
+        assert row["hints_used"] == 1
+
     def test_close_no_attempt_when_rating_blank(self, invoke, study_dir, sample_book):
         nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
         # Rating left as placeholder

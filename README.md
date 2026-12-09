@@ -43,7 +43,7 @@ I'm trying induction but I can't pin down the base case.
 # Deliberate — shows a full solution explanation via Claude Opus
 ```
 
-After completing a problem, rate it (1–5) and add a reflection note. Agoria logs hints used, your rating, and AI-suggested concept tags to a local SQLite database.
+After completing a problem, rate it (1–5) and add a reflection note. Agoria logs your rating, notes, and hint count to a local SQLite database. Concept tags can be attached manually via `study tag`.
 
 ### CLI commands
 

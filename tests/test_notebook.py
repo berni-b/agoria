@@ -222,3 +222,53 @@ class TestParseReflections:
         assert result[0]["rating"] == 1
         assert result[1]["problem_slug"] == "b/ch1/ex2"
         assert result[2]["rating"] == 3
+
+    def test_hints_used_zero_when_hint_not_run(self, tmp_path):
+        path = tmp_path / "nb.ipynb"
+        hint_cell = _nbformat.v4.new_code_cell("%%hint\nsome question")
+        # execution_count is None by default (not run)
+        reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
+        nb = _nbformat.v4.new_notebook(
+            cells=[hint_cell, _nbformat.v4.new_markdown_cell(reflection)]
+        )
+        nb.metadata["agoria"] = {"book_slug": "b", "chapter": 1, "exercise": "1", "date": ""}
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert result[0]["hints_used"] == 0
+
+    def test_hints_used_one_when_hint_run(self, tmp_path):
+        path = tmp_path / "nb.ipynb"
+        hint_cell = _nbformat.v4.new_code_cell("%%hint\nsome question")
+        hint_cell.execution_count = 1
+        reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
+        nb = _nbformat.v4.new_notebook(
+            cells=[hint_cell, _nbformat.v4.new_markdown_cell(reflection)]
+        )
+        nb.metadata["agoria"] = {"book_slug": "b", "chapter": 1, "exercise": "1", "date": ""}
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert result[0]["hints_used"] == 1
+
+    def test_hints_used_per_problem_in_review_notebook(self, tmp_path):
+        path = tmp_path / "review.ipynb"
+        # Problem 1: hint run; Problem 2: hint not run
+        hint1 = _nbformat.v4.new_code_cell("%%hint\nprob 1 question")
+        hint1.execution_count = 2
+        hint2 = _nbformat.v4.new_code_cell("%%hint\nprob 2 question")
+        # hint2 not run (execution_count = None)
+        reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
+        cells = [
+            hint1,
+            _nbformat.v4.new_markdown_cell(reflection),
+            hint2,
+            _nbformat.v4.new_markdown_cell(reflection),
+        ]
+        nb = _nbformat.v4.new_notebook(cells=cells)
+        nb.metadata["agoria"] = {
+            "review": True,
+            "problem_slugs": ["b/ch1/ex1", "b/ch1/ex2"],
+        }
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert result[0]["hints_used"] == 1
+        assert result[1]["hints_used"] == 0

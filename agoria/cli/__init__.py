@@ -300,6 +300,7 @@ def close():
                 session_id=session["id"],
                 rating=ref["rating"],
                 notes=ref.get("notes"),
+                hints_used=ref.get("hints_used", 0),
             )
             recorded += 1
 

@@ -229,7 +229,7 @@ def generate_review_notebook(study_dir: Path, problems: list[dict]) -> Path:
 def parse_reflections(nb_path: Path) -> list[dict]:
     """Parse reflection tables from a session notebook.
 
-    Returns a list of dicts with keys: problem_slug, rating, notes.
+    Returns a list of dicts with keys: problem_slug, rating, notes, hints_used.
     For regular sessions returns one entry (the main problem).
     For review notebooks returns one entry per problem.
     """
@@ -237,11 +237,28 @@ def parse_reflections(nb_path: Path) -> list[dict]:
     agoria_meta = nb.metadata.get("agoria", {})
     is_review = agoria_meta.get("review", False)
 
-    reflection_cells = [
-        c for c in nb.cells if c.cell_type == "markdown" and "### Reflection" in c.source
+    # Build a list of reflection cell indices for attribution
+    reflection_indices = [
+        i
+        for i, c in enumerate(nb.cells)
+        if c.cell_type == "markdown" and "### Reflection" in c.source
     ]
-    if not reflection_cells:
+    if not reflection_indices:
         return []
+
+    # Count executed %%hint cells, attributing each to the next reflection
+    hints_per_reflection: list[int] = [0] * len(reflection_indices)
+    for i, c in enumerate(nb.cells):
+        if c.cell_type != "code" or not c.source.startswith("%%hint"):
+            continue
+        if c.get("execution_count") is None:
+            continue
+        for ri, rcell_idx in enumerate(reflection_indices):
+            if rcell_idx > i:
+                hints_per_reflection[ri] += 1
+                break
+
+    reflection_cells = [nb.cells[i] for i in reflection_indices]
 
     if is_review:
         slugs = agoria_meta.get("problem_slugs", [])
@@ -253,6 +270,7 @@ def parse_reflections(nb_path: Path) -> list[dict]:
                     "problem_slug": slugs[i] if i < len(slugs) else None,
                     "rating": rating,
                     "notes": notes,
+                    "hints_used": hints_per_reflection[i],
                 }
             )
         return result
@@ -267,7 +285,14 @@ def parse_reflections(nb_path: Path) -> list[dict]:
         else None
     )
     rating, notes = _parse_reflection_cell(reflection_cells[-1].source)
-    return [{"problem_slug": problem_slug, "rating": rating, "notes": notes}]
+    return [
+        {
+            "problem_slug": problem_slug,
+            "rating": rating,
+            "notes": notes,
+            "hints_used": hints_per_reflection[-1],
+        }
+    ]
 
 
 def _parse_reflection_cell(source: str) -> tuple[Optional[int], Optional[str]]:

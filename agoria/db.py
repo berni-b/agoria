@@ -139,13 +139,15 @@ def record_attempt(
     session_id: int,
     rating: Optional[int] = None,
     notes: Optional[str] = None,
+    hints_used: int = 0,
 ) -> int:
     """Record a problem attempt. Auto-creates the problem row if needed. Returns attempt id."""
     with get_conn(study_dir) as conn:
         upsert_problem(conn, problem_slug)
         cur = conn.execute(
-            "INSERT INTO attempts (problem_slug, session_id, rating, notes) VALUES (?, ?, ?, ?)",
-            (problem_slug, session_id, rating, notes),
+            "INSERT INTO attempts (problem_slug, session_id, rating, notes, hints_used)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (problem_slug, session_id, rating, notes, hints_used),
         )
         return cur.lastrowid
 

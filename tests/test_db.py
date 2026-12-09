@@ -186,6 +186,24 @@ class TestRecordAttempt:
             ).fetchone()
         assert row["notes"] == "needed contrapositive"
 
+    def test_stores_hints_used(self, study_dir, sample_book):
+        session_id = create_session(
+            study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book"
+        )
+        record_attempt(
+            study_dir,
+            problem_slug="test-book/ch1/ex1",
+            session_id=session_id,
+            rating=4,
+            hints_used=3,
+        )
+        with get_conn(study_dir) as conn:
+            row = conn.execute(
+                "SELECT hints_used FROM attempts WHERE problem_slug = ?",
+                ("test-book/ch1/ex1",),
+            ).fetchone()
+        assert row["hints_used"] == 3
+
     def test_returns_attempt_id(self, study_dir, sample_book):
         session_id = create_session(
             study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book"
