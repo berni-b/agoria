@@ -295,3 +295,27 @@ class TestParseReflections:
         result = parse_reflections(path)
         assert result[0]["hints_used"] == 1
         assert result[1]["hints_used"] == 0
+
+    def test_warmup_hints_not_counted_against_main_problem(self, tmp_path):
+        """Warm-up has no reflection: its hints must not leak into the main problem's count."""
+        path = tmp_path / "nb.ipynb"
+        # Warm-up: agoria_problem + hint run TWICE (hints_used resets per problem)
+        warmup_problem = _nbformat.v4.new_code_cell("%%agoria_problem\nWarm up text.")
+        warmup_hint = self._hint_cell("%%hint\nwarm-up question", hint_number=2)
+        # Main: agoria_problem + hint run ONCE + reflection
+        main_problem = _nbformat.v4.new_code_cell("%%agoria_problem\nMain text.")
+        main_hint = self._hint_cell("%%hint\nmain question", hint_number=1)
+        reflection = "### Reflection\n\n| Rating | `4` |\n|---|---|\n| Notes | ` ` |"
+        nb = _nbformat.v4.new_notebook(
+            cells=[
+                warmup_problem,
+                warmup_hint,
+                main_problem,
+                main_hint,
+                _nbformat.v4.new_markdown_cell(reflection),
+            ]
+        )
+        nb.metadata["agoria"] = {"book_slug": "b", "chapter": 1, "exercise": "1", "date": ""}
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert result[0]["hints_used"] == 1  # warm-up's 2 runs must not inflate this

@@ -261,11 +261,19 @@ def parse_reflections(nb_path: Path) -> list[dict]:
                 hint_count = max(hint_count, int(m.group(1)))
         if hint_count == 0:
             continue
-        # Attribute to the nearest following reflection
+        # Attribute to the nearest following reflection, but only if no %%agoria_problem
+        # appears between the hint and that reflection (which would mean the hint belongs
+        # to a different problem that has no reflection, e.g. a warm-up section).
         for ri, rcell_idx in enumerate(reflection_indices):
-            if rcell_idx > i:
+            if rcell_idx <= i:
+                continue
+            intervening_problem = any(
+                c2.cell_type == "code" and c2.source.startswith("%%agoria_problem")
+                for c2 in nb.cells[i + 1 : rcell_idx]
+            )
+            if not intervening_problem:
                 hints_per_reflection[ri] = max(hints_per_reflection[ri], hint_count)
-                break
+            break  # each hint considers only the nearest following reflection
 
     reflection_cells = [nb.cells[i] for i in reflection_indices]
 
