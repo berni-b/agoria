@@ -60,31 +60,65 @@ After completing a problem, rate it (1–5) and add a reflection note. Agoria lo
 
 ## Installation
 
+### Docker (recommended)
+
+The easiest way to run Agoria is via Docker. No Python setup required.
+
+**1. Create a `.env` file with your Anthropic API key:**
+
+```bash
+cp .env.example .env
+# edit .env and paste your key
+```
+
+**2. Run with Docker Compose** (edit `CONTENT_REPO` to point at your content repo):
+
+```bash
+CONTENT_REPO=~/agoria-content docker compose up
+```
+
+Then open `http://localhost:8888` in your browser.
+
+Alternatively, run with a plain `docker run`:
+
+```bash
+docker run --rm -p 8888:8888 \
+  -v ~/agoria-content:/home/jovyan/study \
+  -v ~/.gitconfig:/home/jovyan/.gitconfig:ro \
+  --env-file .env \
+  ghcr.io/berni-b/agoria:latest
+```
+
+Or pass the key directly (note: key will appear in shell history):
+
+```bash
+docker run --rm -p 8888:8888 \
+  -v ~/agoria-content:/home/jovyan/study \
+  -v ~/.gitconfig:/home/jovyan/.gitconfig:ro \
+  -e ANTHROPIC_API_KEY=sk-ant-... \
+  ghcr.io/berni-b/agoria:latest
+```
+
+### pip / pipx
+
 ```bash
 pipx install agoria
 ```
 
-Set the `STUDY_DIR` environment variable to your content repo:
+Set the required environment variables:
 
 ```bash
 export STUDY_DIR=~/agoria-content
+export ANTHROPIC_API_KEY=your_key_here
 ```
+
+Add both to your shell profile (`~/.bashrc`, `~/.zshrc`, etc.).
 
 Then bootstrap a new content repo:
 
 ```bash
 study init
 ```
-
-## Configuration
-
-Agoria requires an Anthropic API key:
-
-```bash
-export ANTHROPIC_API_KEY=your_key_here
-```
-
-Add both variables to your shell profile (`~/.bashrc`, `~/.zshrc`, etc.).
 
 ## Content repo structure
 

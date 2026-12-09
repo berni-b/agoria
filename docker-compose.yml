@@ -1,0 +1,10 @@
+services:
+  agoria:
+    image: ghcr.io/berni-b/agoria:latest
+    ports:
+      - "8888:8888"
+    volumes:
+      - ${CONTENT_REPO:-~/agoria-content}:/home/jovyan/study
+      - ~/.gitconfig:/home/jovyan/.gitconfig:ro
+    env_file:
+      - .env

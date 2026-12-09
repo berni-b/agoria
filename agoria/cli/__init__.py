@@ -161,7 +161,7 @@ def open(
     chapter: Optional[str] = typer.Argument(None, help="Chapter number, e.g. '3'"),
     exercise: Optional[str] = typer.Argument(None, help="Exercise number, e.g. '5'"),
     no_warmup: bool = typer.Option(False, "--no-warmup", help="Skip warm-up suggestion"),
-    jupyter: str = typer.Option("jupyter notebook", "--jupyter", envvar="AGORIA_JUPYTER",
+    jupyter: str = typer.Option("jupyter lab", "--jupyter", envvar="AGORIA_JUPYTER",
                                 help="Jupyter command to use"),
 ):
     """Launch a session notebook, optionally at a specific book/chapter/exercise."""
@@ -468,7 +468,7 @@ def add_book():
 @app.command()
 def review(
     limit: int = typer.Option(5, "--limit", "-l", help="Max number of weak problems to include"),
-    jupyter: str = typer.Option("jupyter notebook", "--jupyter", envvar="AGORIA_JUPYTER",
+    jupyter: str = typer.Option("jupyter lab", "--jupyter", envvar="AGORIA_JUPYTER",
                                 help="Jupyter command to use"),
 ):
     """Open a targeted session focused on weak-spot problems."""
