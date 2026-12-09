@@ -1,9 +1,7 @@
 """Tests for the `study open` command."""
 
-from pathlib import Path
 from unittest.mock import patch
 
-import pytest
 
 from agoria.db import get_conn
 
@@ -74,13 +72,12 @@ class TestStudyOpen:
 
     def test_open_no_study_dir_errors(self, runner):
         from agoria.cli import app
+
         with patch("subprocess.run"):
             result = runner.invoke(app, ["open", "--no-warmup"], env={})
         assert result.exit_code != 0
 
-    def test_open_with_warm_up_includes_section(
-        self, invoke, study_dir, sample_attempt
-    ):
+    def test_open_with_warm_up_includes_section(self, invoke, study_dir, sample_attempt):
         # sample_attempt seeds a low-rated problem → should trigger warm-up
         with patch("subprocess.run"):
             result = invoke(["open"], input="y\n")  # accept warm-up

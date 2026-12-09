@@ -3,7 +3,6 @@
 from unittest.mock import patch
 
 import nbformat
-import pytest
 
 from agoria.db import get_conn
 
@@ -64,22 +63,24 @@ class TestStudyReview:
 
     def test_multiple_weak_problems_in_notebook(self, invoke, study_dir, sample_book):
         for i in range(3):
-            _seed_weak(study_dir, f"test-book/ch1/ex{i+10}", rating=1)
+            _seed_weak(study_dir, f"test-book/ch1/ex{i + 10}", rating=1)
         with patch("subprocess.run"):
             invoke(["review"])
         notebooks = list((study_dir / "sessions").glob("*review*.ipynb"))
         nb = nbformat.read(str(notebooks[0]), as_version=4)
         # Each problem gets: md header, agoria_problem, attempt md, hint, unlock, reflection
         problem_cells = [
-            c for c in nb.cells
-            if c.cell_type == "markdown" and "Problem" in "".join(c.source)
+            c
+            for c in nb.cells
+            if c.cell_type == "markdown"
+            and "Problem" in "".join(c.source)
             and "##" in "".join(c.source)
         ]
         assert len(problem_cells) >= 3
 
     def test_limit_flag_caps_problems(self, invoke, study_dir, sample_book):
         for i in range(5):
-            _seed_weak(study_dir, f"test-book/ch1/ex{i+20}", rating=2)
+            _seed_weak(study_dir, f"test-book/ch1/ex{i + 20}", rating=2)
         with patch("subprocess.run"):
             invoke(["review", "--limit", "2"])
         notebooks = list((study_dir / "sessions").glob("*review*.ipynb"))

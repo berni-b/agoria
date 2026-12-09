@@ -15,6 +15,7 @@ from agoria.db import get_conn, init_db
 # Core fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def study_dir(tmp_path: Path) -> Path:
     """A fully initialised content repo with a git repo and configured user."""
@@ -28,16 +29,19 @@ def study_dir(tmp_path: Path) -> Path:
     subprocess.run(["git", "init", str(tmp_path)], capture_output=True, check=True)
     subprocess.run(
         ["git", "-C", str(tmp_path), "config", "user.email", "test@agoria.test"],
-        capture_output=True, check=True,
+        capture_output=True,
+        check=True,
     )
     subprocess.run(
         ["git", "-C", str(tmp_path), "config", "user.name", "Agoria Test"],
-        capture_output=True, check=True,
+        capture_output=True,
+        check=True,
     )
     subprocess.run(["git", "-C", str(tmp_path), "add", "."], capture_output=True)
     subprocess.run(
         ["git", "-C", str(tmp_path), "commit", "-m", "init"],
-        capture_output=True, check=True,
+        capture_output=True,
+        check=True,
     )
     return tmp_path
 
@@ -50,17 +54,20 @@ def runner() -> CliRunner:
 @pytest.fixture
 def invoke(runner: CliRunner, study_dir: Path):
     """Invoke a CLI command with STUDY_DIR pre-set."""
+
     def _invoke(args, input=None, extra_env=None):
         env = {"STUDY_DIR": str(study_dir)}
         if extra_env:
             env.update(extra_env)
         return runner.invoke(app, args, input=input, env=env)
+
     return _invoke
 
 
 # ---------------------------------------------------------------------------
 # Data-seeding helpers
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def sample_book(study_dir: Path) -> dict:
@@ -73,9 +80,7 @@ def sample_book(study_dir: Path) -> dict:
             {
                 "number": 1,
                 "title": "Chapter One",
-                "sections": [
-                    {"number": 1, "title": "Section One", "exercises": 5}
-                ],
+                "sections": [{"number": 1, "title": "Section One", "exercises": 5}],
             }
         ],
     }
@@ -118,8 +123,13 @@ def sample_problem(study_dir: Path, sample_book: dict) -> dict:
                (slug, book_slug, chapter, section, number, source, difficulty)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
-                prob["slug"], prob["book_slug"], prob["chapter"],
-                prob["section"], prob["number"], prob["source"], prob["difficulty"],
+                prob["slug"],
+                prob["book_slug"],
+                prob["chapter"],
+                prob["section"],
+                prob["number"],
+                prob["source"],
+                prob["difficulty"],
             ),
         )
     return prob
@@ -143,9 +153,7 @@ def sample_session(study_dir: Path, sample_book: dict) -> dict:
     """Insert a session row and create a stub notebook file. Returns the session dict."""
     nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
     # minimal valid notebook JSON
-    nb_path.write_text(
-        '{"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": []}'
-    )
+    nb_path.write_text('{"nbformat": 4, "nbformat_minor": 5, "metadata": {}, "cells": []}')
     with get_conn(study_dir) as conn:
         cur = conn.execute(
             """INSERT INTO sessions (date, book_slug, chapter, notebook_path, committed)

@@ -1,9 +1,5 @@
 """Tests for the `study log` command."""
 
-from unittest.mock import patch
-
-import pytest
-
 from agoria.db import get_conn
 
 
@@ -53,10 +49,10 @@ class TestStudyLog:
 
     def test_last_n_limits_output(self, invoke, study_dir, sample_book):
         for i in range(5):
-            _seed_session(study_dir, f"2024-01-0{i+1}")
+            _seed_session(study_dir, f"2024-01-0{i + 1}")
         result = invoke(["log", "--last", "3"])
         # Exactly 3 of the 5 dates should appear; oldest 2 should not
-        shown = sum(1 for i in range(5) if f"2024-01-0{i+1}" in result.output)
+        shown = sum(1 for i in range(5) if f"2024-01-0{i + 1}" in result.output)
         assert shown == 3
 
     def test_most_recent_first(self, invoke, study_dir, sample_book):
@@ -83,5 +79,6 @@ class TestStudyLog:
 
     def test_no_study_dir_errors(self, runner):
         from agoria.cli import app
+
         result = runner.invoke(app, ["log"], env={})
         assert result.exit_code != 0

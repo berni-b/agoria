@@ -114,9 +114,7 @@ def get_open_session(study_dir: Path) -> Optional[sqlite3.Row]:
 def mark_session_committed(study_dir: Path, session_id: int) -> None:
     """Set committed = 1 for the given session."""
     with get_conn(study_dir) as conn:
-        conn.execute(
-            "UPDATE sessions SET committed = 1 WHERE id = ?", (session_id,)
-        )
+        conn.execute("UPDATE sessions SET committed = 1 WHERE id = ?", (session_id,))
 
 
 def upsert_book(conn: sqlite3.Connection, slug: str, title: str, author: Optional[str]) -> None:
@@ -148,6 +146,7 @@ def create_session(
                 yaml_path = study_dir / "books" / f"{book_slug}.yaml"
                 if yaml_path.exists():
                     import yaml as _yaml
+
                     data = _yaml.safe_load(yaml_path.read_text())
                     upsert_book(conn, book_slug, data.get("title", book_slug), data.get("author"))
 

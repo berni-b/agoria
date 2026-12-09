@@ -3,7 +3,6 @@
 import sqlite3
 from pathlib import Path
 
-import pytest
 
 from agoria.db import (
     create_session,
@@ -17,9 +16,7 @@ from agoria.db import (
 def _tables(study_dir: Path) -> set[str]:
     db_path = study_dir / "study.db"
     conn = sqlite3.connect(db_path)
-    rows = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
     conn.close()
     return {r[0] for r in rows}
 
@@ -27,8 +24,14 @@ def _tables(study_dir: Path) -> set[str]:
 class TestInitDb:
     def test_creates_all_tables(self, study_dir):
         tables = _tables(study_dir)
-        assert {"books", "sessions", "problems", "attempts",
-                "concept_vocab", "concept_tags"}.issubset(tables)
+        assert {
+            "books",
+            "sessions",
+            "problems",
+            "attempts",
+            "concept_vocab",
+            "concept_tags",
+        }.issubset(tables)
 
     def test_idempotent(self, study_dir):
         init_db(study_dir)  # calling twice should not raise
@@ -40,9 +43,7 @@ class TestUpsertBook:
     def test_inserts_new_book(self, study_dir):
         with get_conn(study_dir) as conn:
             upsert_book(conn, "my-book", "My Book", "Author")
-            row = conn.execute(
-                "SELECT title, author FROM books WHERE slug = 'my-book'"
-            ).fetchone()
+            row = conn.execute("SELECT title, author FROM books WHERE slug = 'my-book'").fetchone()
         assert row["title"] == "My Book"
         assert row["author"] == "Author"
 
@@ -50,9 +51,7 @@ class TestUpsertBook:
         with get_conn(study_dir) as conn:
             upsert_book(conn, "my-book", "My Book", "Author")
             upsert_book(conn, "my-book", "Different Title", "Other")
-            count = conn.execute(
-                "SELECT COUNT(*) FROM books WHERE slug = 'my-book'"
-            ).fetchone()[0]
+            count = conn.execute("SELECT COUNT(*) FROM books WHERE slug = 'my-book'").fetchone()[0]
         assert count == 1
 
 
@@ -112,9 +111,7 @@ class TestCreateSession:
         session_id = create_session(study_dir, notebook_path="/tmp/nb.ipynb")
         assert isinstance(session_id, int)
         with get_conn(study_dir) as conn:
-            row = conn.execute(
-                "SELECT * FROM sessions WHERE id = ?", (session_id,)
-            ).fetchone()
+            row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
         assert row is not None
         assert row["notebook_path"] == "/tmp/nb.ipynb"
         assert row["committed"] == 0
@@ -139,7 +136,5 @@ class TestCreateSession:
             conn.execute("DELETE FROM books WHERE slug = 'test-book'")
         create_session(study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book")
         with get_conn(study_dir) as conn:
-            row = conn.execute(
-                "SELECT slug FROM books WHERE slug = 'test-book'"
-            ).fetchone()
+            row = conn.execute("SELECT slug FROM books WHERE slug = 'test-book'").fetchone()
         assert row is not None

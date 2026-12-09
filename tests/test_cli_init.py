@@ -2,9 +2,6 @@
 
 import sqlite3
 import subprocess
-from pathlib import Path
-
-import pytest
 
 
 class TestStudyInit:
@@ -31,9 +28,8 @@ class TestStudyInit:
         assert db_path.exists()
         conn = sqlite3.connect(db_path)
         tables = {
-            r[0] for r in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            ).fetchall()
+            r[0]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         }
         conn.close()
         assert "problems" in tables
@@ -81,13 +77,15 @@ class TestStudyInit:
         )
         result = subprocess.run(
             ["git", "-C", str(target), "log", "--oneline"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         assert result.returncode == 0
         assert "init" in result.stdout
 
     def test_error_when_study_dir_not_set(self, runner):
         from agoria.cli import app
+
         result = runner.invoke(app, ["init"], env={})
         assert result.exit_code != 0
         assert "STUDY_DIR" in result.output
@@ -95,5 +93,6 @@ class TestStudyInit:
     def test_prints_done_message(self, runner, tmp_path):
         target = tmp_path / "content"
         from agoria.cli import app
+
         result = runner.invoke(app, ["init"], env={"STUDY_DIR": str(target)}, input="\n")
         assert "Done" in result.output

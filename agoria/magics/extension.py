@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from IPython.core.magic import Magics, cell_magic, magics_class
+from IPython.core.magic import Magics, cell_magic, line_cell_magic, magics_class
 from IPython.core.magic_arguments import argument, magic_arguments, parse_argstring
 from IPython.display import Markdown, display
 
@@ -50,13 +50,18 @@ class AgoriaExtension(Magics):
             chapter=args.chapter,
             exercise=args.exercise,
         )
-        display(Markdown(
-            f"**Problem loaded.**  "
-            f"{'`' + args.book + '`' if args.book else ''}"
-            f"{' ch' + str(args.chapter) if args.chapter else ''}"
-            f"{' ex' + args.exercise if args.exercise else ''}\n\n"
-            f"> {problem_text[:200]}{'…' if len(problem_text) > 200 else ''}"
-        ))
+        display(
+            Markdown(
+                f"**Problem loaded.**  "
+                f"{'`' + args.book + '`' if args.book else ''}"
+                f"{' ch' + str(args.chapter) if args.chapter else ''}"
+                f"{' ex' + args.exercise if args.exercise else ''}\n\n"
+                f"> {problem_text[:200]}{'…' if len(problem_text) > 200 else ''}"
+            )
+        )
+
+    # Register as a line+cell magic
+    agoria_problem = line_cell_magic("agoria_problem")(agoria_problem)
 
     # ------------------------------------------------------------------
     # %%hint  (cell magic — ask the tutor for a nudge)
@@ -84,8 +89,7 @@ class AgoriaExtension(Magics):
         # First hint: prepend the problem statement as context
         if not self._session.history:
             self._session.add_user(
-                f"Problem:\n{self._session.problem_text}\n\n"
-                f"Where I'm stuck:\n{message}"
+                f"Problem:\n{self._session.problem_text}\n\nWhere I'm stuck:\n{message}"
             )
         else:
             self._session.add_user(message)
@@ -127,10 +131,9 @@ class AgoriaExtension(Magics):
             f"Problem:\n{self._session.problem_text}\n\n"
             + (f"Student note: {note}\n\n" if note else "")
             + (
-                f"Conversation so far:\n"
+                "Conversation so far:\n"
                 + "\n".join(
-                    f"{m['role'].title()}: {m['content']}"
-                    for m in self._session.as_messages()
+                    f"{m['role'].title()}: {m['content']}" for m in self._session.as_messages()
                 )
                 if self._session.history
                 else ""

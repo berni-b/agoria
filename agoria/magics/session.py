@@ -6,13 +6,14 @@ from typing import Optional
 
 @dataclass
 class Message:
-    role: str   # "user" or "assistant"
+    role: str  # "user" or "assistant"
     content: str
 
 
 @dataclass
 class ProblemSession:
     """Holds the conversation history for one problem."""
+
     problem_text: str
     book_slug: Optional[str] = None
     chapter: Optional[int] = None

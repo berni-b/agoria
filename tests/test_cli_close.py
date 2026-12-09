@@ -2,7 +2,6 @@
 
 import subprocess
 
-import pytest
 
 from agoria.db import get_conn
 
@@ -18,7 +17,8 @@ class TestStudyClose:
         assert result.exit_code == 0
         log = subprocess.run(
             ["git", "-C", str(study_dir), "log", "--oneline"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         assert "session:" in log.stdout
 
@@ -57,7 +57,6 @@ class TestStudyClose:
         assert "No open session" in result.output
 
     def test_close_prefers_most_recent_session(self, invoke, study_dir):
-        from pathlib import Path
         # Create two open sessions
         nb1 = study_dir / "sessions" / "nb1.ipynb"
         nb2 = study_dir / "sessions" / "nb2.ipynb"
@@ -65,11 +64,13 @@ class TestStudyClose:
         nb2.write_text('{"nbformat":4,"nbformat_minor":5,"metadata":{},"cells":[]}')
         with get_conn(study_dir) as conn:
             conn.execute(
-                "INSERT INTO sessions (date, notebook_path, committed, created_at) VALUES (?,?,?,?)",
+                "INSERT INTO sessions (date, notebook_path, committed, created_at)"
+                " VALUES (?,?,?,?)",
                 ("2026-12-07", str(nb1), 0, "2026-12-07 10:00:00"),
             )
             conn.execute(
-                "INSERT INTO sessions (date, notebook_path, committed, created_at) VALUES (?,?,?,?)",
+                "INSERT INTO sessions (date, notebook_path, committed, created_at)"
+                " VALUES (?,?,?,?)",
                 ("2026-12-08", str(nb2), 0, "2026-12-08 10:00:00"),
             )
         result = invoke(["close"])

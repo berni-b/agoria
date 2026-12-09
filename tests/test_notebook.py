@@ -1,10 +1,8 @@
 """Tests for agoria.notebook — session and review notebook generation."""
 
-import json
 from pathlib import Path
 
 import nbformat
-import pytest
 
 from agoria.notebook import generate_session_notebook
 
@@ -30,11 +28,11 @@ class TestGenerateSessionNotebook:
     def test_cell_types_in_order(self, study_dir):
         path = generate_session_notebook(study_dir)
         cells = _cells(path)
-        assert cells[0]["type"] == "markdown"   # header
-        assert cells[1]["type"] == "code"        # %load_ext
-        assert cells[5]["type"] == "code"        # %%hint
-        assert cells[6]["type"] == "code"        # %%unlock
-        assert cells[7]["type"] == "markdown"    # reflection
+        assert cells[0]["type"] == "markdown"  # header
+        assert cells[1]["type"] == "code"  # %load_ext
+        assert cells[5]["type"] == "code"  # %%hint
+        assert cells[6]["type"] == "code"  # %%unlock
+        assert cells[7]["type"] == "markdown"  # reflection
 
     def test_setup_cell_loads_extension(self, study_dir):
         path = generate_session_notebook(study_dir)
@@ -99,9 +97,7 @@ class TestGenerateSessionNotebook:
         assert len(_cells(path_warmup)) > len(_cells(path_plain))
 
     def test_agoria_metadata_stored(self, study_dir):
-        path = generate_session_notebook(
-            study_dir, book_slug="test-book", chapter=2, exercise="4"
-        )
+        path = generate_session_notebook(study_dir, book_slug="test-book", chapter=2, exercise="4")
         nb = nbformat.read(str(path), as_version=4)
         meta = nb.metadata.get("agoria", {})
         assert meta["book_slug"] == "test-book"
@@ -109,9 +105,7 @@ class TestGenerateSessionNotebook:
         assert meta["exercise"] == "4"
 
     def test_filename_includes_date_and_book(self, study_dir):
-        path = generate_session_notebook(
-            study_dir, book_slug="cummings-proofs", chapter=5
-        )
+        path = generate_session_notebook(study_dir, book_slug="cummings-proofs", chapter=5)
         assert "cummings-proofs" in path.name
         assert "ch5" in path.name
 

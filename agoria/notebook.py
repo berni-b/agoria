@@ -63,24 +63,21 @@ def generate_session_notebook(
     # ------------------------------------------------------------------ #
     if warm_up_slug and warm_up_text:
         rating_label = f"  *(your previous rating: {warm_up_rating}/5)*" if warm_up_rating else ""
-        cells.append(_md(
-            f"## Warm-up{rating_label}\n\n"
-            f"This problem was flagged for review from a previous session.\n\n"
-            f"**Problem `{warm_up_slug}`**"
-        ))
-        cells.append(_code(
-            f"%%agoria_problem\n"
-            f"{warm_up_text}"
-        ))
+        cells.append(
+            _md(
+                f"## Warm-up{rating_label}\n\n"
+                f"This problem was flagged for review from a previous session.\n\n"
+                f"**Problem `{warm_up_slug}`**"
+            )
+        )
+        cells.append(_code(f"%%agoria_problem\n{warm_up_text}"))
         cells.append(_md("### Attempt\n\n<!-- Your attempt here -->"))
-        cells.append(_code(
-            "%%hint\n"
-            "# Describe where you are stuck — the tutor will give you a nudge."
-        ))
-        cells.append(_code(
-            "%%unlock\n"
-            "# ⚠️  Run only when you have genuinely given up on the warm-up."
-        ))
+        cells.append(
+            _code("%%hint\n# Describe where you are stuck — the tutor will give you a nudge.")
+        )
+        cells.append(
+            _code("%%unlock\n# ⚠️  Run only when you have genuinely given up on the warm-up.")
+        )
         cells.append(_md("---"))
 
     # ------------------------------------------------------------------ #
@@ -97,56 +94,60 @@ def generate_session_notebook(
 
         args_str = " ".join(problem_magic_args)
         cells.append(_md(f"## Problem{' — ' + exercise if exercise else ''}"))
-        cells.append(_code(
-            f"%%agoria_problem {args_str}\n"
-            f"{problem_text}"
-        ))
+        cells.append(_code(f"%%agoria_problem {args_str}\n{problem_text}"))
     elif not warm_up_slug:
         # Blank session — just provide the template
-        cells.append(_md(
-            "## Problem\n\n"
-            "Load a problem with `%%agoria_problem`, or paste the problem text below."
-        ))
+        cells.append(
+            _md(
+                "## Problem\n\n"
+                "Load a problem with `%%agoria_problem`, or paste the problem text below."
+            )
+        )
         cells.append(_code("%%agoria_problem\n# Paste problem text here"))
 
     # ------------------------------------------------------------------ #
     # Attempt scratch space
     # ------------------------------------------------------------------ #
-    cells.append(_md(
-        "### Attempt\n\n"
-        "<!-- Write your attempt here. LaTeX: inline `$f(x)$`, display `$$...$$` -->"
-    ))
+    cells.append(
+        _md(
+            "### Attempt\n\n"
+            "<!-- Write your attempt here. LaTeX: inline `$f(x)$`, display `$$...$$` -->"
+        )
+    )
 
     # ------------------------------------------------------------------ #
     # Hint cell
     # ------------------------------------------------------------------ #
-    cells.append(_code(
-        "%%hint\n"
-        "# Describe where you are stuck — the tutor will nudge without solving."
-    ))
+    cells.append(
+        _code("%%hint\n# Describe where you are stuck — the tutor will nudge without solving.")
+    )
 
     # ------------------------------------------------------------------ #
     # Unlock cell
     # ------------------------------------------------------------------ #
-    cells.append(_code(
-        "%%unlock\n"
-        "# ⚠️  Run only when you have genuinely given up.\n"
-        "# Optionally explain what you tried:"
-    ))
+    cells.append(
+        _code(
+            "%%unlock\n"
+            "# ⚠️  Run only when you have genuinely given up.\n"
+            "# Optionally explain what you tried:"
+        )
+    )
 
     # ------------------------------------------------------------------ #
     # Reflection
     # ------------------------------------------------------------------ #
-    cells.append(_md(
-        "### Reflection\n\n"
-        "Rate this problem **(1 = completely lost, 5 = solved cleanly)** "
-        "and note what you learned or where you struggled.\n\n"
-        "| Field | Value |\n"
-        "|---|---|\n"
-        "| Rating | ` ` |\n"
-        "| Notes | ` ` |\n\n"
-        "> Run `study close` in your terminal when you are done to commit this session."
-    ))
+    cells.append(
+        _md(
+            "### Reflection\n\n"
+            "Rate this problem **(1 = completely lost, 5 = solved cleanly)** "
+            "and note what you learned or where you struggled.\n\n"
+            "| Field | Value |\n"
+            "|---|---|\n"
+            "| Rating | ` ` |\n"
+            "| Notes | ` ` |\n\n"
+            "> Run `study close` in your terminal when you are done to commit this session."
+        )
+    )
 
     # ------------------------------------------------------------------ #
     # Write notebook
@@ -176,10 +177,11 @@ def generate_review_notebook(study_dir: Path, problems: list[dict]) -> Path:
     out_path = study_dir / "sessions" / filename
 
     cells: list[nbformat.NotebookNode] = []
-    cells.append(_md(
-        f"# Agoria — Review Session — {today}\n\n"
-        f"{len(problems)} problem(s) queued for review."
-    ))
+    cells.append(
+        _md(
+            f"# Agoria — Review Session — {today}\n\n{len(problems)} problem(s) queued for review."
+        )
+    )
     cells.append(_code("%load_ext agoria.magics"))
 
     for i, prob in enumerate(problems, 1):
@@ -198,21 +200,17 @@ def generate_review_notebook(study_dir: Path, problems: list[dict]) -> Path:
 
         cells.append(_code(f"%%agoria_problem {' '.join(args)}\n{source}"))
         cells.append(_md("### Attempt\n\n<!-- Your attempt here -->"))
-        cells.append(_code(
-            "%%hint\n"
-            "# Describe where you are stuck — the tutor will give you a nudge."
-        ))
-        cells.append(_code(
-            "%%unlock\n"
-            "# ⚠️  Run only when you have genuinely given up on this problem."
-        ))
-        cells.append(_md(
-            "### Reflection\n\n"
-            "| Field | Value |\n"
-            "|---|---|\n"
-            "| Rating | ` ` |\n"
-            "| Notes | ` ` |"
-        ))
+        cells.append(
+            _code("%%hint\n# Describe where you are stuck — the tutor will give you a nudge.")
+        )
+        cells.append(
+            _code("%%unlock\n# ⚠️  Run only when you have genuinely given up on this problem.")
+        )
+        cells.append(
+            _md(
+                "### Reflection\n\n| Field | Value |\n|---|---|\n| Rating | ` ` |\n| Notes | ` ` |"
+            )
+        )
 
     nb = nbformat.v4.new_notebook(cells=cells)
     nb.metadata["agoria"] = {"date": today, "review": True, "problem_count": len(problems)}

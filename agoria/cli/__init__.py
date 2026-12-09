@@ -94,41 +94,38 @@ def init():
     concepts_file = path / "concepts" / "concepts.yaml"
     if not concepts_file.exists():
         concepts_file.write_text(_CONCEPTS_STARTER)
-        console.print(f"  [green]created[/green]  concepts/concepts.yaml")
+        console.print("  [green]created[/green]  concepts/concepts.yaml")
 
     gitignore = path / ".gitignore"
     if not gitignore.exists():
         gitignore.write_text(_CONTENT_GITIGNORE)
-        console.print(f"  [green]created[/green]  .gitignore")
+        console.print("  [green]created[/green]  .gitignore")
 
     # --- SQLite database ---
     init_db(path)
-    console.print(f"  [green]created[/green]  study.db")
+    console.print("  [green]created[/green]  study.db")
 
     # --- git ---
     git_dir = path / ".git"
     if not git_dir.exists():
-        result = subprocess.run(
-            ["git", "init", str(path)],
-            capture_output=True, text=True
-        )
+        result = subprocess.run(["git", "init", str(path)], capture_output=True, text=True)
         if result.returncode != 0:
             console.print(f"[red]git init failed:[/red] {result.stderr.strip()}")
             raise typer.Exit(1)
-        console.print(f"  [green]created[/green]  .git/")
+        console.print("  [green]created[/green]  .git/")
 
         subprocess.run(["git", "-C", str(path), "add", "."], capture_output=True)
         subprocess.run(
             ["git", "-C", str(path), "commit", "-m", "init: scaffold agoria content repo"],
             capture_output=True,
         )
-        console.print(f"  [green]committed[/green] initial scaffold\n")
+        console.print("  [green]committed[/green] initial scaffold\n")
     else:
-        console.print(f"  [dim]skipped[/dim]   git init (already a repo)\n")
+        console.print("  [dim]skipped[/dim]   git init (already a repo)\n")
 
     console.print("[bold green]Done.[/bold green] Start studying:\n")
-    console.print(f"  study add-book   # add your first book")
-    console.print(f"  study open       # launch a session\n")
+    console.print("  study add-book   # add your first book")
+    console.print("  study open       # launch a session\n")
 
 
 def _resolve_book_slug(study_dir: Path, query: str) -> Optional[str]:
@@ -161,8 +158,9 @@ def open(
     chapter: Optional[str] = typer.Argument(None, help="Chapter number, e.g. '3'"),
     exercise: Optional[str] = typer.Argument(None, help="Exercise number, e.g. '5'"),
     no_warmup: bool = typer.Option(False, "--no-warmup", help="Skip warm-up suggestion"),
-    jupyter: str = typer.Option("jupyter lab", "--jupyter", envvar="AGORIA_JUPYTER",
-                                help="Jupyter command to use"),
+    jupyter: str = typer.Option(
+        "jupyter lab", "--jupyter", envvar="AGORIA_JUPYTER", help="Jupyter command to use"
+    ),
 ):
     """Launch a session notebook, optionally at a specific book/chapter/exercise."""
     study_dir = get_study_dir()
@@ -229,15 +227,18 @@ def open(
         chapter=chapter_int,
     )
 
-    target = " → ".join(filter(None, [
-        book_slug,
-        chapter_int is not None and f"ch{chapter_int}",
-        exercise and f"ex{exercise}",
-    ]))
+    target = " → ".join(
+        filter(
+            None,
+            [
+                book_slug,
+                chapter_int is not None and f"ch{chapter_int}",
+                exercise and f"ex{exercise}",
+            ],
+        )
+    )
     console.print(
-        f"\n[bold green]Session ready[/bold green]"
-        f"{': ' + target if target else ''}\n"
-        f"  {nb_path}\n"
+        f"\n[bold green]Session ready[/bold green]{': ' + target if target else ''}\n  {nb_path}\n"
     )
 
     # --- launch Jupyter ---
@@ -269,7 +270,8 @@ def close():
 
     result = subprocess.run(
         ["git", "-C", str(study_dir), "add", str(nb_path)],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 0:
         console.print(f"[red]git add failed:[/red] {result.stderr.strip()}")
@@ -277,7 +279,8 @@ def close():
 
     result = subprocess.run(
         ["git", "-C", str(study_dir), "commit", "-m", commit_msg],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 0:
         console.print(f"[red]git commit failed:[/red] {result.stderr.strip()}")
@@ -401,8 +404,6 @@ Rules:
 @app.command("add-book")
 def add_book():
     """Add a new book to the content repo via AI-assisted TOC parsing."""
-    import sys
-    import yaml
 
     from agoria.ai import call
     from agoria.config import get_anthropic_key
@@ -457,7 +458,7 @@ def add_book():
     # Keep the DB in sync
     with get_conn(study_dir) as conn:
         upsert_book(conn, slug, data.get("title", slug), data.get("author"))
-    console.print(f"[green]Registered[/green] in study.db\n")
+    console.print("[green]Registered[/green] in study.db\n")
 
     console.print(
         f"Next: add exercises under [bold]content/{slug}/[/bold] "
@@ -468,8 +469,9 @@ def add_book():
 @app.command()
 def review(
     limit: int = typer.Option(5, "--limit", "-l", help="Max number of weak problems to include"),
-    jupyter: str = typer.Option("jupyter lab", "--jupyter", envvar="AGORIA_JUPYTER",
-                                help="Jupyter command to use"),
+    jupyter: str = typer.Option(
+        "jupyter lab", "--jupyter", envvar="AGORIA_JUPYTER", help="Jupyter command to use"
+    ),
 ):
     """Open a targeted session focused on weak-spot problems."""
     study_dir = get_study_dir()
@@ -496,10 +498,7 @@ def review(
 
     console.print(f"\n[bold]Review session[/bold] — {len(rows)} weak problem(s):\n")
     for row in rows:
-        console.print(
-            f"  [red]•[/red] [bold]{row['slug']}[/bold]  "
-            f"avg {row['avg_rating']}/5"
-        )
+        console.print(f"  [red]•[/red] [bold]{row['slug']}[/bold]  avg {row['avg_rating']}/5")
 
     nb_path = generate_review_notebook(study_dir, [dict(r) for r in rows])
 
@@ -524,9 +523,7 @@ def tag(
     study_dir = get_study_dir()
 
     with get_conn(study_dir) as conn:
-        exists = conn.execute(
-            "SELECT slug FROM problems WHERE slug = ?", (problem,)
-        ).fetchone()
+        exists = conn.execute("SELECT slug FROM problems WHERE slug = ?", (problem,)).fetchone()
         if not exists:
             console.print(
                 f"[red]Error:[/red] Problem [bold]{problem}[/bold] not found in DB.\n"
@@ -582,7 +579,9 @@ def log(
         console.print("[dim]No sessions yet. Run [bold]study open[/bold] to start.[/dim]")
         return
 
-    table = Table(title=f"Last {min(n, len(rows))} session(s)", show_header=True, header_style="bold")
+    table = Table(
+        title=f"Last {min(n, len(rows))} session(s)", show_header=True, header_style="bold"
+    )
     table.add_column("Date")
     table.add_column("Book")
     table.add_column("Ch", justify="right")

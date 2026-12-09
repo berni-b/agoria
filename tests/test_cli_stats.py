@@ -1,7 +1,5 @@
 """Tests for the `study stats` command."""
 
-import pytest
-
 from agoria.db import get_conn
 
 

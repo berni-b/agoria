@@ -2,7 +2,6 @@
 
 from unittest.mock import patch
 
-import pytest
 import yaml
 
 from agoria.db import get_conn
@@ -45,9 +44,7 @@ class TestAddBook:
                 extra_env={"ANTHROPIC_API_KEY": "test-key"},
             )
         with get_conn(study_dir) as conn:
-            row = conn.execute(
-                "SELECT title FROM books WHERE slug = 'cummings-proofs'"
-            ).fetchone()
+            row = conn.execute("SELECT title FROM books WHERE slug = 'cummings-proofs'").fetchone()
         assert row is not None
         assert row["title"] == "Proofs"
 
