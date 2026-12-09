@@ -246,16 +246,25 @@ def parse_reflections(nb_path: Path) -> list[dict]:
     if not reflection_indices:
         return []
 
-    # Count executed %%hint cells, attributing each to the next reflection
+    # Count hints per problem by reading *(hint N)* from each %%hint cell's last output.
+    # This correctly handles reruns: Jupyter overwrites outputs, so the final output
+    # always shows the cumulative count at the time of the last run.
     hints_per_reflection: list[int] = [0] * len(reflection_indices)
     for i, c in enumerate(nb.cells):
         if c.cell_type != "code" or not c.source.startswith("%%hint"):
             continue
-        if c.get("execution_count") is None:
+        hint_count = 0
+        for output in c.get("outputs", []):
+            text = output.get("data", {}).get("text/markdown", "")
+            m = re.search(r"\*\(hint (\d+)\)\*", text)
+            if m:
+                hint_count = max(hint_count, int(m.group(1)))
+        if hint_count == 0:
             continue
+        # Attribute to the nearest following reflection
         for ri, rcell_idx in enumerate(reflection_indices):
             if rcell_idx > i:
-                hints_per_reflection[ri] += 1
+                hints_per_reflection[ri] = max(hints_per_reflection[ri], hint_count)
                 break
 
     reflection_cells = [nb.cells[i] for i in reflection_indices]

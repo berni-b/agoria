@@ -223,10 +223,22 @@ class TestParseReflections:
         assert result[1]["problem_slug"] == "b/ch1/ex2"
         assert result[2]["rating"] == 3
 
+    def _hint_cell(self, source: str, hint_number: int | None = None) -> _nbformat.NotebookNode:
+        """Create a %%hint cell; if hint_number is given, add the magic's display output."""
+        cell = _nbformat.v4.new_code_cell(source)
+        if hint_number is not None:
+            cell.execution_count = hint_number
+            cell.outputs = [
+                _nbformat.v4.new_output(
+                    "display_data",
+                    data={"text/markdown": f"**Tutor** *(hint {hint_number})*\n\nResponse."},
+                )
+            ]
+        return cell
+
     def test_hints_used_zero_when_hint_not_run(self, tmp_path):
         path = tmp_path / "nb.ipynb"
-        hint_cell = _nbformat.v4.new_code_cell("%%hint\nsome question")
-        # execution_count is None by default (not run)
+        hint_cell = self._hint_cell("%%hint\nsome question")  # no output
         reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
         nb = _nbformat.v4.new_notebook(
             cells=[hint_cell, _nbformat.v4.new_markdown_cell(reflection)]
@@ -238,8 +250,7 @@ class TestParseReflections:
 
     def test_hints_used_one_when_hint_run(self, tmp_path):
         path = tmp_path / "nb.ipynb"
-        hint_cell = _nbformat.v4.new_code_cell("%%hint\nsome question")
-        hint_cell.execution_count = 1
+        hint_cell = self._hint_cell("%%hint\nsome question", hint_number=1)
         reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
         nb = _nbformat.v4.new_notebook(
             cells=[hint_cell, _nbformat.v4.new_markdown_cell(reflection)]
@@ -249,13 +260,25 @@ class TestParseReflections:
         result = parse_reflections(path)
         assert result[0]["hints_used"] == 1
 
+    def test_hints_used_counts_reruns(self, tmp_path):
+        """Rerunning the same %%hint cell 3 times → hints_used = 3."""
+        path = tmp_path / "nb.ipynb"
+        # After 3 runs the cell output shows *(hint 3)* (previous outputs overwritten)
+        hint_cell = self._hint_cell("%%hint\nsome question", hint_number=3)
+        reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
+        nb = _nbformat.v4.new_notebook(
+            cells=[hint_cell, _nbformat.v4.new_markdown_cell(reflection)]
+        )
+        nb.metadata["agoria"] = {"book_slug": "b", "chapter": 1, "exercise": "1", "date": ""}
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert result[0]["hints_used"] == 3
+
     def test_hints_used_per_problem_in_review_notebook(self, tmp_path):
         path = tmp_path / "review.ipynb"
-        # Problem 1: hint run; Problem 2: hint not run
-        hint1 = _nbformat.v4.new_code_cell("%%hint\nprob 1 question")
-        hint1.execution_count = 2
-        hint2 = _nbformat.v4.new_code_cell("%%hint\nprob 2 question")
-        # hint2 not run (execution_count = None)
+        # Problem 1: hint run once; Problem 2: hint not run
+        hint1 = self._hint_cell("%%hint\nprob 1 question", hint_number=1)
+        hint2 = self._hint_cell("%%hint\nprob 2 question")  # not run
         reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
         cells = [
             hint1,

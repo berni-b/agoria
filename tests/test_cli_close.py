@@ -131,6 +131,12 @@ class TestStudyCloseRecordsAttempts:
         nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
         hint_cell = nbformat.v4.new_code_cell("%%hint\nsome question")
         hint_cell.execution_count = 1
+        hint_cell.outputs = [
+            nbformat.v4.new_output(
+                "display_data",
+                data={"text/markdown": "**Tutor** *(hint 1)*\n\nResponse."},
+            )
+        ]
         reflection = (
             "### Reflection\n\n| Field | Value |\n|---|---|\n| Rating | `4` |\n| Notes | ` ` |"
         )
