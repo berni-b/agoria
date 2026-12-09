@@ -9,21 +9,21 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-# Stub out the agoria/anthropic imports so we don't need API credentials or a
-# working Anthropic install just to run unit tests against eval/run.py logic.
-for _mod in (
-    "anthropic",
-    "agoria",
-    "agoria.ai",
-    "agoria.magics",
-    "agoria.magics.prompts",
-):
+# Stub out heavy dependencies so eval/run.py can be imported without API
+# credentials or a working Anthropic install. We track what was already in
+# sys.modules and clean up afterwards so the stubs don't bleed into other test
+# modules (e.g. test_magics.py relies on the real agoria.magics).
+_STUBS = ("anthropic", "agoria.ai", "agoria.magics", "agoria.magics.prompts")
+_pre_import = set(sys.modules.keys())
+for _mod in _STUBS:
     sys.modules.setdefault(_mod, MagicMock())
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
 import run as eval_run  # noqa: E402
+
+for _mod in _STUBS:
+    if _mod not in _pre_import:
+        sys.modules.pop(_mod, None)
 
 # ---------------------------------------------------------------------------
 # Shared fixtures / helpers
@@ -182,8 +182,10 @@ BAD_SCORES = {"hint_quality": None, "leakage": None, "correct_math": None, "_par
 class TestPrintSummaryExclusion:
     def test_all_valid_scores_averaged(self, capsys):
         results = [
-            _make_result("A", {"hint_quality": 4, "leakage": False, "correct_math": True}, GOOD_SCORES),
-            _make_result("A", {"hint_quality": 2, "leakage": False, "correct_math": True}, GOOD_SCORES),
+            _make_result("A", {"hint_quality": 4, "leakage": False, "correct_math": True},
+                         GOOD_SCORES),
+            _make_result("A", {"hint_quality": 2, "leakage": False, "correct_math": True},
+                         GOOD_SCORES),
         ]
         eval_run.print_summary(results)
         out = capsys.readouterr().out
