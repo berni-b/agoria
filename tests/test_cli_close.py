@@ -2,6 +2,7 @@
 
 import subprocess
 
+import nbformat
 
 from agoria.db import get_conn
 
@@ -75,3 +76,76 @@ class TestStudyClose:
             )
         result = invoke(["close"])
         assert "nb2.ipynb" in result.output
+
+
+def _make_session_nb_with_rating(path, book_slug, chapter, exercise, rating):
+    """Create a notebook with a filled reflection and agoria metadata."""
+    reflection = (
+        "### Reflection\n\n"
+        "| Field | Value |\n"
+        "|---|---|\n"
+        f"| Rating | `{rating}` |\n"
+        "| Notes | `clear proof` |\n"
+    )
+    nb = nbformat.v4.new_notebook(cells=[nbformat.v4.new_markdown_cell(reflection)])
+    nb.metadata["agoria"] = {
+        "book_slug": book_slug,
+        "chapter": chapter,
+        "exercise": exercise,
+        "date": "2026-12-08",
+    }
+    nbformat.write(nb, str(path))
+
+
+class TestStudyCloseRecordsAttempts:
+    def test_close_records_attempt_to_db(self, invoke, study_dir, sample_book):
+        nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
+        _make_session_nb_with_rating(nb_path, "test-book", 1, "1", rating=4)
+        with get_conn(study_dir) as conn:
+            conn.execute(
+                "INSERT INTO sessions (date, book_slug, chapter, notebook_path, committed)"
+                " VALUES (?, ?, ?, ?, ?)",
+                ("2026-12-08", "test-book", 1, str(nb_path), 0),
+            )
+        invoke(["close"])
+        with get_conn(study_dir) as conn:
+            row = conn.execute(
+                "SELECT rating FROM attempts WHERE problem_slug = ?", ("test-book/ch1/ex1",)
+            ).fetchone()
+        assert row is not None
+        assert row["rating"] == 4
+
+    def test_close_prints_attempt_count(self, invoke, study_dir, sample_book):
+        nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
+        _make_session_nb_with_rating(nb_path, "test-book", 1, "1", rating=3)
+        with get_conn(study_dir) as conn:
+            conn.execute(
+                "INSERT INTO sessions (date, book_slug, chapter, notebook_path, committed)"
+                " VALUES (?, ?, ?, ?, ?)",
+                ("2026-12-08", "test-book", 1, str(nb_path), 0),
+            )
+        result = invoke(["close"])
+        assert "1 attempt" in result.output
+
+    def test_close_no_attempt_when_rating_blank(self, invoke, study_dir, sample_book):
+        nb_path = study_dir / "sessions" / "2026-12-08-test-book-ch1.ipynb"
+        # Rating left as placeholder
+        reflection = "### Reflection\n\n| Rating | ` ` |\n|---|---|\n| Notes | ` ` |"
+        nb = nbformat.v4.new_notebook(cells=[nbformat.v4.new_markdown_cell(reflection)])
+        nb.metadata["agoria"] = {
+            "book_slug": "test-book",
+            "chapter": 1,
+            "exercise": "1",
+            "date": "",
+        }
+        nbformat.write(nb, str(nb_path))
+        with get_conn(study_dir) as conn:
+            conn.execute(
+                "INSERT INTO sessions (date, book_slug, chapter, notebook_path, committed)"
+                " VALUES (?, ?, ?, ?, ?)",
+                ("2026-12-08", "test-book", 1, str(nb_path), 0),
+            )
+        invoke(["close"])
+        with get_conn(study_dir) as conn:
+            row = conn.execute("SELECT id FROM attempts").fetchone()
+        assert row is None

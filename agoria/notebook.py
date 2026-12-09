@@ -1,5 +1,6 @@
-"""Generate dated Jupyter session notebooks."""
+"""Generate and parse dated Jupyter session notebooks."""
 
+import re
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -213,8 +214,79 @@ def generate_review_notebook(study_dir: Path, problems: list[dict]) -> Path:
         )
 
     nb = nbformat.v4.new_notebook(cells=cells)
-    nb.metadata["agoria"] = {"date": today, "review": True, "problem_count": len(problems)}
+    nb.metadata["agoria"] = {
+        "date": today,
+        "review": True,
+        "problem_count": len(problems),
+        "problem_slugs": [prob.get("slug") for prob in problems],
+    }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     nbformat.write(nb, str(out_path))
     return out_path
+
+
+def parse_reflections(nb_path: Path) -> list[dict]:
+    """Parse reflection tables from a session notebook.
+
+    Returns a list of dicts with keys: problem_slug, rating, notes.
+    For regular sessions returns one entry (the main problem).
+    For review notebooks returns one entry per problem.
+    """
+    nb = nbformat.read(str(nb_path), as_version=4)
+    agoria_meta = nb.metadata.get("agoria", {})
+    is_review = agoria_meta.get("review", False)
+
+    reflection_cells = [
+        c for c in nb.cells if c.cell_type == "markdown" and "### Reflection" in c.source
+    ]
+    if not reflection_cells:
+        return []
+
+    if is_review:
+        slugs = agoria_meta.get("problem_slugs", [])
+        result = []
+        for i, cell in enumerate(reflection_cells):
+            rating, notes = _parse_reflection_cell(cell.source)
+            result.append(
+                {
+                    "problem_slug": slugs[i] if i < len(slugs) else None,
+                    "rating": rating,
+                    "notes": notes,
+                }
+            )
+        return result
+
+    # Regular session — one reflection, slug from metadata
+    book_slug = agoria_meta.get("book_slug")
+    chapter = agoria_meta.get("chapter")
+    exercise = agoria_meta.get("exercise")
+    problem_slug = (
+        f"{book_slug}/ch{chapter}/ex{exercise}"
+        if book_slug and chapter is not None and exercise
+        else None
+    )
+    rating, notes = _parse_reflection_cell(reflection_cells[-1].source)
+    return [{"problem_slug": problem_slug, "rating": rating, "notes": notes}]
+
+
+def _parse_reflection_cell(source: str) -> tuple[Optional[int], Optional[str]]:
+    """Extract (rating, notes) from a reflection markdown cell."""
+    rating = None
+    notes = None
+    for line in source.splitlines():
+        m = re.match(r"\|\s*Rating\s*\|\s*`?([^`|\n]*)`?\s*\|", line, re.IGNORECASE)
+        if m:
+            val = m.group(1).strip()
+            try:
+                r = int(val)
+                if 1 <= r <= 5:
+                    rating = r
+            except (ValueError, TypeError):
+                pass
+        m = re.match(r"\|\s*Notes\s*\|\s*`?([^`|\n]*)`?\s*\|", line, re.IGNORECASE)
+        if m:
+            val = m.group(1).strip()
+            if val and val != " ":
+                notes = val
+    return rating, notes

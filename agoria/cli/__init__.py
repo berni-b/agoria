@@ -17,9 +17,10 @@ from agoria.db import (
     get_warm_up_problem,
     init_db,
     mark_session_committed,
+    record_attempt,
     upsert_book,
 )
-from agoria.notebook import generate_review_notebook, generate_session_notebook
+from agoria.notebook import generate_review_notebook, generate_session_notebook, parse_reflections
 
 app = typer.Typer(
     name="study",
@@ -288,8 +289,24 @@ def close():
 
     mark_session_committed(study_dir, session["id"])
 
+    # Parse reflection tables and record attempts
+    reflections = parse_reflections(nb_path)
+    recorded = 0
+    for ref in reflections:
+        if ref.get("problem_slug") and ref.get("rating") is not None:
+            record_attempt(
+                study_dir,
+                problem_slug=ref["problem_slug"],
+                session_id=session["id"],
+                rating=ref["rating"],
+                notes=ref.get("notes"),
+            )
+            recorded += 1
+
     console.print(f"[bold green]Session closed:[/bold green] {commit_msg}")
     console.print(f"  {nb_path.name}")
+    if recorded:
+        console.print(f"  {recorded} attempt(s) recorded")
 
 
 @app.command()

@@ -3,8 +3,9 @@
 from pathlib import Path
 
 import nbformat
+import nbformat as _nbformat
 
-from agoria.notebook import generate_session_notebook
+from agoria.notebook import generate_session_notebook, parse_reflections
 
 
 def _cells(nb_path: Path) -> list[dict]:
@@ -114,3 +115,110 @@ class TestGenerateSessionNotebook:
         assert path.name.endswith(".ipynb")
         # Should start with a date pattern YYYY-MM-DD
         assert path.name[:4].isdigit()
+
+
+def _make_session_nb(
+    path, *, book_slug=None, chapter=None, exercise=None, rating=None, notes=None
+):
+    """Write a minimal session notebook with an agoria reflection table."""
+    rating_val = f"`{rating}`" if rating is not None else "` `"
+    notes_val = f"`{notes}`" if notes else "` `"
+    reflection = (
+        "### Reflection\n\n"
+        "| Field | Value |\n"
+        "|---|---|\n"
+        f"| Rating | {rating_val} |\n"
+        f"| Notes | {notes_val} |\n"
+    )
+    nb = _nbformat.v4.new_notebook(cells=[_nbformat.v4.new_markdown_cell(reflection)])
+    nb.metadata["agoria"] = {
+        "book_slug": book_slug,
+        "chapter": chapter,
+        "exercise": exercise,
+        "date": "2026-12-08",
+    }
+    _nbformat.write(nb, str(path))
+    return path
+
+
+class TestParseReflections:
+    def test_unfilled_rating_returns_none(self, tmp_path):
+        nb = _make_session_nb(tmp_path / "nb.ipynb", book_slug="b", chapter=1, exercise="1")
+        result = parse_reflections(nb)
+        assert result[0]["rating"] is None
+
+    def test_integer_rating_parsed(self, tmp_path):
+        nb = _make_session_nb(
+            tmp_path / "nb.ipynb", book_slug="b", chapter=1, exercise="1", rating=4
+        )
+        result = parse_reflections(nb)
+        assert result[0]["rating"] == 4
+
+    def test_backtick_rating_parsed(self, tmp_path):
+        # User may write the value without our helper — write the cell manually
+        path = tmp_path / "nb.ipynb"
+        reflection = "### Reflection\n\n| Rating | `3` |\n|---|---|\n| Notes | ` ` |"
+        nb = _nbformat.v4.new_notebook(cells=[_nbformat.v4.new_markdown_cell(reflection)])
+        nb.metadata["agoria"] = {"book_slug": "b", "chapter": 1, "exercise": "1", "date": ""}
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert result[0]["rating"] == 3
+
+    def test_out_of_range_rating_ignored(self, tmp_path):
+        nb = _make_session_nb(
+            tmp_path / "nb.ipynb", book_slug="b", chapter=1, exercise="1", rating=6
+        )
+        result = parse_reflections(nb)
+        assert result[0]["rating"] is None
+
+    def test_notes_extracted(self, tmp_path):
+        nb = _make_session_nb(
+            tmp_path / "nb.ipynb", book_slug="b", chapter=1, exercise="1", notes="struggled"
+        )
+        result = parse_reflections(nb)
+        assert result[0]["notes"] == "struggled"
+
+    def test_blank_notes_returns_none(self, tmp_path):
+        nb = _make_session_nb(tmp_path / "nb.ipynb", book_slug="b", chapter=1, exercise="1")
+        result = parse_reflections(nb)
+        assert result[0]["notes"] is None
+
+    def test_slug_built_from_metadata(self, tmp_path):
+        nb = _make_session_nb(
+            tmp_path / "nb.ipynb", book_slug="lang", chapter=3, exercise="5", rating=4
+        )
+        result = parse_reflections(nb)
+        assert result[0]["problem_slug"] == "lang/ch3/ex5"
+
+    def test_no_slug_when_metadata_incomplete(self, tmp_path):
+        nb = _make_session_nb(tmp_path / "nb.ipynb", rating=4)  # no book/chapter/exercise
+        result = parse_reflections(nb)
+        assert result[0]["problem_slug"] is None
+
+    def test_empty_notebook_returns_empty_list(self, tmp_path):
+        path = tmp_path / "nb.ipynb"
+        nb = _nbformat.v4.new_notebook(cells=[])
+        nb.metadata["agoria"] = {}
+        _nbformat.write(nb, str(path))
+        assert parse_reflections(path) == []
+
+    def test_review_notebook_returns_one_entry_per_problem(self, tmp_path):
+        path = tmp_path / "review.ipynb"
+        cells = []
+        for i in range(3):
+            reflection = (
+                "### Reflection\n\n| Field | Value |\n|---|---|\n"
+                f"| Rating | `{i + 1}` |\n| Notes | ` ` |"
+            )
+            cells.append(_nbformat.v4.new_markdown_cell(reflection))
+        nb = _nbformat.v4.new_notebook(cells=cells)
+        nb.metadata["agoria"] = {
+            "review": True,
+            "problem_slugs": ["b/ch1/ex1", "b/ch1/ex2", "b/ch1/ex3"],
+        }
+        _nbformat.write(nb, str(path))
+        result = parse_reflections(path)
+        assert len(result) == 3
+        assert result[0]["rating"] == 1
+        assert result[1]["problem_slug"] == "b/ch1/ex2"
+        assert result[2]["rating"] == 3

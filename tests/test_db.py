@@ -9,6 +9,7 @@ from agoria.db import (
     get_conn,
     get_warm_up_problem,
     init_db,
+    record_attempt,
     upsert_book,
 )
 
@@ -138,3 +139,59 @@ class TestCreateSession:
         with get_conn(study_dir) as conn:
             row = conn.execute("SELECT slug FROM books WHERE slug = 'test-book'").fetchone()
         assert row is not None
+
+
+class TestRecordAttempt:
+    def test_inserts_attempt_row(self, study_dir, sample_book):
+        session_id = create_session(
+            study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book"
+        )
+        record_attempt(
+            study_dir, problem_slug="test-book/ch1/ex1", session_id=session_id, rating=4
+        )
+        with get_conn(study_dir) as conn:
+            row = conn.execute(
+                "SELECT rating FROM attempts WHERE problem_slug = ?", ("test-book/ch1/ex1",)
+            ).fetchone()
+        assert row is not None
+        assert row["rating"] == 4
+
+    def test_auto_creates_problem_row(self, study_dir, sample_book):
+        session_id = create_session(
+            study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book"
+        )
+        record_attempt(
+            study_dir, problem_slug="test-book/ch1/ex9", session_id=session_id, rating=3
+        )
+        with get_conn(study_dir) as conn:
+            row = conn.execute(
+                "SELECT slug FROM problems WHERE slug = ?", ("test-book/ch1/ex9",)
+            ).fetchone()
+        assert row is not None
+
+    def test_stores_notes(self, study_dir, sample_book):
+        session_id = create_session(
+            study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book"
+        )
+        record_attempt(
+            study_dir,
+            problem_slug="test-book/ch1/ex1",
+            session_id=session_id,
+            rating=3,
+            notes="needed contrapositive",
+        )
+        with get_conn(study_dir) as conn:
+            row = conn.execute(
+                "SELECT notes FROM attempts WHERE problem_slug = ?", ("test-book/ch1/ex1",)
+            ).fetchone()
+        assert row["notes"] == "needed contrapositive"
+
+    def test_returns_attempt_id(self, study_dir, sample_book):
+        session_id = create_session(
+            study_dir, notebook_path="/tmp/nb.ipynb", book_slug="test-book"
+        )
+        attempt_id = record_attempt(
+            study_dir, problem_slug="test-book/ch1/ex1", session_id=session_id, rating=5
+        )
+        assert isinstance(attempt_id, int)
+        assert attempt_id > 0

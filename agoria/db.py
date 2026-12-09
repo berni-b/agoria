@@ -111,6 +111,45 @@ def get_open_session(study_dir: Path) -> Optional[sqlite3.Row]:
         ).fetchone()
 
 
+def upsert_problem(conn: sqlite3.Connection, slug: str) -> None:
+    """Ensure a problem row exists, deriving book_slug and chapter from the slug."""
+    parts = slug.split("/")
+    book_slug = parts[0] if parts else None
+    chapter = None
+    if len(parts) > 1 and parts[1].startswith("ch"):
+        try:
+            chapter = int(parts[1][2:])
+        except ValueError:
+            pass
+    # Only link to book if it already exists (avoid FK failure on unknown books)
+    if book_slug:
+        exists = conn.execute("SELECT 1 FROM books WHERE slug = ?", (book_slug,)).fetchone()
+        if not exists:
+            book_slug = None
+    conn.execute(
+        "INSERT OR IGNORE INTO problems (slug, book_slug, chapter) VALUES (?, ?, ?)",
+        (slug, book_slug, chapter),
+    )
+
+
+def record_attempt(
+    study_dir: Path,
+    *,
+    problem_slug: str,
+    session_id: int,
+    rating: Optional[int] = None,
+    notes: Optional[str] = None,
+) -> int:
+    """Record a problem attempt. Auto-creates the problem row if needed. Returns attempt id."""
+    with get_conn(study_dir) as conn:
+        upsert_problem(conn, problem_slug)
+        cur = conn.execute(
+            "INSERT INTO attempts (problem_slug, session_id, rating, notes) VALUES (?, ?, ?, ?)",
+            (problem_slug, session_id, rating, notes),
+        )
+        return cur.lastrowid
+
+
 def mark_session_committed(study_dir: Path, session_id: int) -> None:
     """Set committed = 1 for the given session."""
     with get_conn(study_dir) as conn:
