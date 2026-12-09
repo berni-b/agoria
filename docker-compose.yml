@@ -15,6 +15,7 @@ services:
       dockerfile: eval/Dockerfile
     volumes:
       - .:/app
+      - ./eval/results:/app/eval/results
     env_file:
       - .env
     profiles:
