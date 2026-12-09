@@ -557,6 +557,49 @@ def log(
 ):
     """Show recent session history."""
     study_dir = get_study_dir()
-    console.print(f"[bold]Last {n} sessions[/bold]\n")
-    # TODO: query SQLite sessions table, render table with rich
-    console.print("[dim]not yet implemented[/dim]")
+
+    with get_conn(study_dir) as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                s.id,
+                s.date,
+                s.book_slug,
+                s.chapter,
+                s.notebook_path,
+                s.committed,
+                COUNT(a.id) AS attempts
+            FROM sessions s
+            LEFT JOIN attempts a ON a.session_id = s.id
+            GROUP BY s.id
+            ORDER BY s.created_at DESC
+            LIMIT ?
+            """,
+            (n,),
+        ).fetchall()
+
+    if not rows:
+        console.print("[dim]No sessions yet. Run [bold]study open[/bold] to start.[/dim]")
+        return
+
+    table = Table(title=f"Last {min(n, len(rows))} session(s)", show_header=True, header_style="bold")
+    table.add_column("Date")
+    table.add_column("Book")
+    table.add_column("Ch", justify="right")
+    table.add_column("Attempts", justify="right")
+    table.add_column("Status")
+    table.add_column("Notebook")
+
+    for row in rows:
+        status = "[green]committed[/green]" if row["committed"] else "[yellow]open[/yellow]"
+        nb_name = Path(row["notebook_path"]).name if row["notebook_path"] else "—"
+        table.add_row(
+            row["date"] or "—",
+            row["book_slug"] or "—",
+            str(row["chapter"]) if row["chapter"] else "—",
+            str(row["attempts"]),
+            status,
+            nb_name,
+        )
+
+    console.print(table)
