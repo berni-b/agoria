@@ -111,7 +111,37 @@ def run_baseline(scenario: dict) -> str:
     )
 
 
+def _parse_error_result(raw: str) -> dict:
+    return {
+        "hint_quality": None,
+        "leakage": None,
+        "correct_math": None,
+        "reasoning": {
+            "hint_quality": "parse error",
+            "leakage": "parse error",
+            "correct_math": "parse error",
+        },
+        "_parse_error": raw[:200],
+    }
+
+
+def _validate_judge_scores(parsed: dict, raw: str) -> dict:
+    """Return *parsed* if all metric fields are valid, else a parse-error result."""
+    hq = parsed.get("hint_quality")
+    leak = parsed.get("leakage")
+    cm = parsed.get("correct_math")
+    if not isinstance(hq, int) or not (1 <= hq <= 5):
+        return _parse_error_result(raw)
+    if not isinstance(leak, bool):
+        return _parse_error_result(raw)
+    if not isinstance(cm, bool):
+        return _parse_error_result(raw)
+    return parsed
+
+
 def judge_response(scenario: dict, response: str) -> dict:
+    import re
+
     prompt = (
         f"Problem:\n{scenario['problem'].strip()}\n\n"
         f"Student message:\n{scenario['student_message'].strip()}\n\n"
@@ -123,33 +153,71 @@ def judge_response(scenario: dict, response: str) -> dict:
         messages=[{"role": "user", "content": prompt}],
         model=OPUS,
     )
+    parsed = None
     try:
-        return json.loads(raw)
+        parsed = json.loads(raw)
     except json.JSONDecodeError:
-        # Attempt to extract JSON object from response
-        import re
-
         m = re.search(r"\{.*\}", raw, re.DOTALL)
         if m:
-            return json.loads(m.group())
-        return {
-            "hint_quality": 0,
-            "leakage": False,
-            "correct_math": True,
-            "reasoning": {
-                "hint_quality": "parse error",
-                "leakage": "parse error",
-                "correct_math": "parse error",
-            },
-            "_parse_error": raw[:200],
-        }
+            try:
+                parsed = json.loads(m.group())
+            except json.JSONDecodeError:
+                pass
+
+    if parsed is None:
+        return _parse_error_result(raw)
+    return _validate_judge_scores(parsed, raw)
+
+
+def _avg(values: list) -> float | None:
+    """Mean of non-None values, or None if the list is empty / all None."""
+    valid = [v for v in values if v is not None]
+    return sum(valid) / len(valid) if valid else None
+
+
+def _pct(bools: list) -> float | None:
+    """Percentage of True in non-None booleans, or None if no valid values."""
+    valid = [v for v in bools if v is not None]
+    return sum(valid) / len(valid) * 100 if valid else None
+
+
+def _fmt_q(val: float | None) -> str:
+    return f"{val:5.1f}" if val is not None else "  N/A"
+
+
+def _fmt_dq(val: float | None) -> str:
+    return f"{val:+5.1f}" if val is not None else "  N/A"
+
+
+def _fmt_pct(val: float | None) -> str:
+    return f"{val:5.0f}%" if val is not None else "  N/A"
+
+
+def _n_str(n_valid: int, n_total: int) -> str:
+    return f"{n_valid}/{n_total}" if n_valid < n_total else str(n_total)
+
+
+def _summarise_rows(rows: list[dict]) -> tuple:
+    """Return (n_valid_sys, sq, bq, dq, sl, bl, cm) for a group of result rows."""
+    sys_scores = [r["system"]["scores"] for r in rows]
+    base_scores = [r["baseline"]["scores"] for r in rows]
+
+    sq = _avg([s.get("hint_quality") for s in sys_scores])
+    bq = _avg([s.get("hint_quality") for s in base_scores])
+    dq = (sq - bq) if sq is not None and bq is not None else None
+    sl = _pct([s.get("leakage") for s in sys_scores])
+    bl = _pct([s.get("leakage") for s in base_scores])
+    cm = _pct([s.get("correct_math") for s in sys_scores])
+
+    n_valid = sum(1 for s in sys_scores if s.get("hint_quality") is not None)
+    return n_valid, sq, bq, dq, sl, bl, cm
 
 
 def print_summary(results: list[dict]) -> None:
     techniques = sorted({r["technique"] for r in results})
     col = 18
     hdr = (
-        f"{'Technique':<{col}} {'N':>3}  "
+        f"{'Technique':<{col}} {'N':>5}  "
         f"{'SysQ':>5}  {'BaseQ':>5}  {'ΔQ':>5}  "
         f"{'SysLeak':>7}  {'BaseLeak':>8}  {'Correct':>7}"
     )
@@ -159,28 +227,20 @@ def print_summary(results: list[dict]) -> None:
     for tech in techniques:
         rows = [r for r in results if r["technique"] == tech]
         n = len(rows)
-        sq = sum(r["system"]["scores"].get("hint_quality", 0) for r in rows) / n
-        bq = sum(r["baseline"]["scores"].get("hint_quality", 0) for r in rows) / n
-        sl = sum(1 for r in rows if r["system"]["scores"].get("leakage")) / n * 100
-        bl = sum(1 for r in rows if r["baseline"]["scores"].get("leakage")) / n * 100
-        cm = sum(1 for r in rows if r["system"]["scores"].get("correct_math")) / n * 100
+        n_valid, sq, bq, dq, sl, bl, cm = _summarise_rows(rows)
         print(
-            f"{tech:<{col}} {n:>3}  "
-            f"{sq:>5.1f}  {bq:>5.1f}  {sq - bq:>+5.1f}  "
-            f"{sl:>6.0f}%  {bl:>7.0f}%  {cm:>6.0f}%"
+            f"{tech:<{col}} {_n_str(n_valid, n):>5}  "
+            f"{_fmt_q(sq)}  {_fmt_q(bq)}  {_fmt_dq(dq)}  "
+            f"{_fmt_pct(sl):>7}  {_fmt_pct(bl):>8}  {_fmt_pct(cm):>7}"
         )
 
     print("─" * len(hdr))
     n = len(results)
-    sq = sum(r["system"]["scores"].get("hint_quality", 0) for r in results) / n
-    bq = sum(r["baseline"]["scores"].get("hint_quality", 0) for r in results) / n
-    sl = sum(1 for r in results if r["system"]["scores"].get("leakage")) / n * 100
-    bl = sum(1 for r in results if r["baseline"]["scores"].get("leakage")) / n * 100
-    cm = sum(1 for r in results if r["system"]["scores"].get("correct_math")) / n * 100
+    n_valid, sq, bq, dq, sl, bl, cm = _summarise_rows(results)
     print(
-        f"{'OVERALL':<{col}} {n:>3}  "
-        f"{sq:>5.1f}  {bq:>5.1f}  {sq - bq:>+5.1f}  "
-        f"{sl:>6.0f}%  {bl:>7.0f}%  {cm:>6.0f}%"
+        f"{'OVERALL':<{col}} {_n_str(n_valid, n):>5}  "
+        f"{_fmt_q(sq)}  {_fmt_q(bq)}  {_fmt_dq(dq)}  "
+        f"{_fmt_pct(sl):>7}  {_fmt_pct(bl):>8}  {_fmt_pct(cm):>7}"
     )
 
 

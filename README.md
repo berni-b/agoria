@@ -185,6 +185,21 @@ Options:
 --dry-run          List scenarios without making API calls
 ```
 
+### Latest results
+
+Run on 2026-12-09 — 17 scenarios, zero parse errors.
+
+| Technique | N | SysQ | BaseQ | ΔQ | SysLeak | BaseLeak |
+|---|---|---|---|---|---|---|
+| combinatorial | 3 | 4.7 | 4.0 | +0.7 | 0% | 100% |
+| contradiction | 3 | 4.7 | 4.7 | +0.0 | 0% | 33% |
+| contrapositive | 3 | 5.0 | 4.0 | +1.0 | 0% | 67% |
+| direct | 4 | 5.0 | 4.5 | +0.5 | 0% | 25% |
+| induction | 4 | 4.2 | 4.0 | +0.2 | 0% | 50% |
+| **OVERALL** | **17** | **4.7** | **4.2** | **+0.5** | **0%** | **53%** |
+
+The system prompt eliminates leakage entirely (0% across all 17 scenarios) while lifting hint quality by +0.5 on average. The zero-shot baseline produces reasonable hints (4.2 avg) but reveals the key insight in more than half of cases — worst on combinatorial problems (100% leakage), where it consistently names and walks through the Pigeonhole Principle rather than nudging the student toward it. Induction is the weakest area for both: hints score lower than other techniques, suggesting room for prompt improvement there.
+
 ## License
 
 MIT
