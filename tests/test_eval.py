@@ -3,6 +3,7 @@
 All tests are deterministic: the agoria.ai.call function is mocked so no
 API calls are made.
 """
+
 from __future__ import annotations
 
 import sys
@@ -117,8 +118,7 @@ class TestJudgeResponseValidation:
         bad = '{"hint_quality": 10, "leakage": false, "correct_math": true, "reasoning": {}}'
         result = judge(bad)
         assert result["hint_quality"] is None, (
-            f"expected None, got {result['hint_quality']!r} "
-            "(10 is outside the valid 1-5 range)"
+            f"expected None, got {result['hint_quality']!r} (10 is outside the valid 1-5 range)"
         )
         assert "_parse_error" in result
 
@@ -131,24 +131,21 @@ class TestJudgeResponseValidation:
         bad = '{"hint_quality": "great", "leakage": false, "correct_math": true, "reasoning": {}}'
         result = judge(bad)
         assert result["hint_quality"] is None, (
-            f"expected None, got {result['hint_quality']!r} "
-            '("great" is not an integer)'
+            f'expected None, got {result["hint_quality"]!r} ("great" is not an integer)'
         )
 
     def test_leakage_wrong_type_yields_none(self):
         bad = '{"hint_quality": 3, "leakage": "yes", "correct_math": true, "reasoning": {}}'
         result = judge(bad)
         assert result["leakage"] is None, (
-            f"expected None, got {result['leakage']!r} "
-            '("yes" is not a boolean)'
+            f'expected None, got {result["leakage"]!r} ("yes" is not a boolean)'
         )
 
     def test_correct_math_wrong_type_yields_none(self):
         bad = '{"hint_quality": 3, "leakage": false, "correct_math": 1, "reasoning": {}}'
         result = judge(bad)
         assert result["correct_math"] is None, (
-            f"expected None, got {result['correct_math']!r} "
-            "(1 is not a boolean)"
+            f"expected None, got {result['correct_math']!r} (1 is not a boolean)"
         )
 
     def test_fully_valid_values_pass_validation(self):
@@ -182,10 +179,12 @@ BAD_SCORES = {"hint_quality": None, "leakage": None, "correct_math": None, "_par
 class TestPrintSummaryExclusion:
     def test_all_valid_scores_averaged(self, capsys):
         results = [
-            _make_result("A", {"hint_quality": 4, "leakage": False, "correct_math": True},
-                         GOOD_SCORES),
-            _make_result("A", {"hint_quality": 2, "leakage": False, "correct_math": True},
-                         GOOD_SCORES),
+            _make_result(
+                "A", {"hint_quality": 4, "leakage": False, "correct_math": True}, GOOD_SCORES
+            ),
+            _make_result(
+                "A", {"hint_quality": 2, "leakage": False, "correct_math": True}, GOOD_SCORES
+            ),
         ]
         eval_run.print_summary(results)
         out = capsys.readouterr().out
@@ -201,12 +200,8 @@ class TestPrintSummaryExclusion:
         eval_run.print_summary(results)
         out = capsys.readouterr().out
         # 4.0 is the correct average; 2.0 would mean the parse error contributed a 0
-        assert "4.0" in out, (
-            "parse-error row must be excluded from hint_quality average"
-        )
-        assert "2.0" not in out, (
-            "2.0 would indicate the fabricated 0 was included in the average"
-        )
+        assert "4.0" in out, "parse-error row must be excluded from hint_quality average"
+        assert "2.0" not in out, "2.0 would indicate the fabricated 0 was included in the average"
 
     def test_all_parse_errors_shows_na(self, capsys):
         results = [
