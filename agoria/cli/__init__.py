@@ -296,15 +296,82 @@ def stats(
 ):
     """Show progress overview, optionally filtered to weak spots or a single book."""
     study_dir = get_study_dir()
-    filters = []
-    if weak:
-        filters.append("weak spots")
+
+    where_clauses = []
+    having_clauses = []
+    params: list = []
+
     if book:
-        filters.append(f"book={book}")
-    label = ", ".join(filters) if filters else "all"
-    console.print(f"[bold]Stats[/bold] ({label}) …")
-    # TODO: query SQLite, render progress table
-    console.print("[dim]not yet implemented[/dim]")
+        book_slug = _resolve_book_slug(study_dir, book)
+        where_clauses.append("p.book_slug = ?")
+        params.append(book_slug or book)
+
+    where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+    if weak:
+        having_clauses.append("AVG(a.rating) IS NOT NULL AND AVG(a.rating) <= 2")
+
+    having_sql = ("HAVING " + " AND ".join(having_clauses)) if having_clauses else ""
+
+    query = f"""
+        SELECT
+            p.slug,
+            p.book_slug,
+            p.chapter,
+            COUNT(a.id)                         AS attempt_count,
+            ROUND(AVG(a.rating), 1)             AS avg_rating,
+            COALESCE(SUM(a.hints_used), 0)      AS total_hints,
+            MAX(a.completed_at)                 AS last_attempted
+        FROM problems p
+        LEFT JOIN attempts a ON a.problem_slug = p.slug
+        {where_sql}
+        GROUP BY p.slug
+        {having_sql}
+        ORDER BY
+            CASE WHEN MAX(a.completed_at) IS NULL THEN 1 ELSE 0 END,
+            MAX(a.completed_at) DESC
+    """
+
+    with get_conn(study_dir) as conn:
+        rows = conn.execute(query, params).fetchall()
+
+    if not rows:
+        console.print("[dim]No problems match. Work some exercises first.[/dim]")
+        return
+
+    table = Table(title="Progress", show_header=True, header_style="bold")
+    table.add_column("Problem", no_wrap=True, min_width=22)
+    table.add_column("Book")
+    table.add_column("Ch", justify="right")
+    table.add_column("Attempts", justify="right")
+    table.add_column("Avg Rating", justify="right")
+    table.add_column("Hints", justify="right")
+    table.add_column("Last Attempted")
+
+    for row in rows:
+        rating = row["avg_rating"]
+        if rating is None:
+            rating_str = "[dim]—[/dim]"
+        elif rating <= 2:
+            rating_str = f"[red]{rating}[/red]"
+        elif rating <= 3:
+            rating_str = f"[yellow]{rating}[/yellow]"
+        else:
+            rating_str = f"[green]{rating}[/green]"
+
+        last = (row["last_attempted"] or "")[:10] or "—"
+
+        table.add_row(
+            row["slug"],
+            row["book_slug"] or "—",
+            str(row["chapter"]) if row["chapter"] else "—",
+            str(row["attempt_count"]),
+            rating_str,
+            str(row["total_hints"]),
+            last,
+        )
+
+    console.print(table)
 
 
 _TOC_SYSTEM = """\
