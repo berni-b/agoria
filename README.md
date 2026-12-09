@@ -164,25 +164,18 @@ An Opus judge scores both responses on three dimensions:
 
 ### Running the eval
 
-Install the eval dependency first:
-
 ```bash
-pip install -e ".[eval]"
+# first time only — build the image
+docker compose build eval
+
+# dry-run (lists scenarios, no API calls)
+docker compose run --rm eval --dry-run
+
+# full run
+docker compose run --rm eval
 ```
 
-Dry-run (lists scenarios, no API calls):
-
-```bash
-python eval/run.py --dry-run
-```
-
-Full run:
-
-```bash
-python eval/run.py
-```
-
-Results are written to `eval/results/` as a timestamped JSON file and a PNG report. The PNG shows hint quality and leakage rate by technique, system vs baseline. Both are git-ignored.
+Requires `ANTHROPIC_API_KEY` in your `.env` file. Results are written to `eval/results/` as a timestamped JSON file and a PNG report (git-ignored). The PNG shows hint quality and leakage rate by technique, system vs baseline.
 
 Options:
 
