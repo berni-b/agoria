@@ -162,3 +162,61 @@ def generate_session_notebook(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     nbformat.write(nb, str(out_path))
     return out_path
+
+
+def generate_review_notebook(study_dir: Path, problems: list[dict]) -> Path:
+    """Build a multi-problem review notebook and write it to sessions/.
+
+    Each problem dict should have: slug, source (optional), book_slug
+    (optional), chapter (optional), avg_rating (optional).
+    Returns the path of the created notebook.
+    """
+    today = date.today().isoformat()
+    filename = f"{today}-review.ipynb"
+    out_path = study_dir / "sessions" / filename
+
+    cells: list[nbformat.NotebookNode] = []
+    cells.append(_md(
+        f"# Agoria — Review Session — {today}\n\n"
+        f"{len(problems)} problem(s) queued for review."
+    ))
+    cells.append(_code("%load_ext agoria.magics"))
+
+    for i, prob in enumerate(problems, 1):
+        slug = prob.get("slug", f"problem-{i}")
+        source = prob.get("source") or "*Problem text not stored — open the original session.*"
+        rating = prob.get("avg_rating") or prob.get("rating")
+        rating_note = f" *(previous rating: {rating}/5)*" if rating else ""
+
+        cells.append(_md(f"---\n\n## Problem {i}: `{slug}`{rating_note}"))
+
+        args = []
+        if prob.get("book_slug"):
+            args.append(f"--book {prob['book_slug']}")
+        if prob.get("chapter"):
+            args.append(f"--chapter {prob['chapter']}")
+
+        cells.append(_code(f"%%agoria_problem {' '.join(args)}\n{source}"))
+        cells.append(_md("### Attempt\n\n<!-- Your attempt here -->"))
+        cells.append(_code(
+            "%%hint\n"
+            "# Describe where you are stuck — the tutor will give you a nudge."
+        ))
+        cells.append(_code(
+            "%%unlock\n"
+            "# ⚠️  Run only when you have genuinely given up on this problem."
+        ))
+        cells.append(_md(
+            "### Reflection\n\n"
+            "| Field | Value |\n"
+            "|---|---|\n"
+            "| Rating | ` ` |\n"
+            "| Notes | ` ` |"
+        ))
+
+    nb = nbformat.v4.new_notebook(cells=cells)
+    nb.metadata["agoria"] = {"date": today, "review": True, "problem_count": len(problems)}
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    nbformat.write(nb, str(out_path))
+    return out_path

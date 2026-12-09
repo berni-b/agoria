@@ -19,7 +19,7 @@ from agoria.db import (
     mark_session_committed,
     upsert_book,
 )
-from agoria.notebook import generate_session_notebook
+from agoria.notebook import generate_review_notebook, generate_session_notebook
 
 app = typer.Typer(
     name="study",
@@ -466,12 +466,53 @@ def add_book():
 
 
 @app.command()
-def review():
+def review(
+    limit: int = typer.Option(5, "--limit", "-l", help="Max number of weak problems to include"),
+    jupyter: str = typer.Option("jupyter notebook", "--jupyter", envvar="AGORIA_JUPYTER",
+                                help="Jupyter command to use"),
+):
     """Open a targeted session focused on weak-spot problems."""
     study_dir = get_study_dir()
-    console.print("[bold]Opening review session[/bold] …")
-    # TODO: query SQLite for low-rated problems, generate review session notebook
-    console.print("[dim]not yet implemented[/dim]")
+
+    with get_conn(study_dir) as conn:
+        rows = conn.execute(
+            """
+            SELECT p.slug, p.source, p.book_slug, p.chapter, p.number,
+                   ROUND(AVG(a.rating), 1) AS avg_rating,
+                   SUM(a.hints_used)        AS total_hints
+            FROM attempts a
+            JOIN problems p ON p.slug = a.problem_slug
+            WHERE a.rating IS NOT NULL AND a.rating <= 2
+            GROUP BY p.slug
+            ORDER BY AVG(a.rating) ASC, SUM(a.hints_used) DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    if not rows:
+        console.print("[bold green]No weak spots found.[/bold green] Keep studying!")
+        return
+
+    console.print(f"\n[bold]Review session[/bold] — {len(rows)} weak problem(s):\n")
+    for row in rows:
+        console.print(
+            f"  [red]•[/red] [bold]{row['slug']}[/bold]  "
+            f"avg {row['avg_rating']}/5"
+        )
+
+    nb_path = generate_review_notebook(study_dir, [dict(r) for r in rows])
+
+    top = rows[0]
+    create_session(
+        study_dir,
+        notebook_path=str(nb_path),
+        book_slug=top["book_slug"],
+        chapter=top["chapter"],
+    )
+
+    console.print(f"\n[bold green]Review notebook ready:[/bold green]\n  {nb_path}\n")
+    subprocess.run(jupyter.split() + [str(nb_path)])
 
 
 @app.command()
