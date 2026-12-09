@@ -6,6 +6,6 @@ WORKDIR /app
 # so code changes don't require a rebuild.
 COPY pyproject.toml README.md LICENSE ./
 COPY agoria/ ./agoria/
-RUN pip install --no-cache-dir -e ".[eval]"
+RUN pip install --no-cache-dir ".[eval]"
 
 ENTRYPOINT ["python", "eval/run.py"]
