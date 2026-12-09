@@ -8,3 +8,14 @@ services:
       - ~/.gitconfig:/home/jovyan/.gitconfig:ro
     env_file:
       - .env
+
+  eval:
+    build:
+      context: .
+      dockerfile: eval/Dockerfile
+    volumes:
+      - .:/app
+    env_file:
+      - .env
+    profiles:
+      - eval
